@@ -1,0 +1,8 @@
+arb-dir: lib/l10n
+template-arb-file: app_en.arb
+output-localization-file: app_localizations.dart
+
+# THIS IS THE NEW, CRITICAL LINE:
+# It tells the generator to put the file in a REAL folder,
+# not a hidden virtual one.
+output-dir: lib/l10n/generated

@@ -1,0 +1,15 @@
+- [ ] Change import in lib/locale_provider.dart
+- [ ] Change import in lib/login_page.dart
+- [ ] Change import in lib/main.dart
+- [ ] Change import in lib/pages/booking_dialog.dart
+- [ ] Change import in lib/pages/booking_page.dart
+- [ ] Change import in lib/pages/edit_profile_page.dart
+- [ ] Change import in lib/pages/home_page.dart
+- [ ] Change import in lib/pages/language_page.dart
+- [ ] Change import in lib/pages/settings_page.dart
+- [ ] Change import in lib/pages/shops_page.dart
+- [ ] Fix lib/splash_screen.dart: add supabase import and fix 'of' method
+- [ ] Fix lib/main.dart: add key parameter to MyApp constructor
+- [ ] Fix test/widget_test.dart: remove const from MyApp()
+- [ ] Run flutter gen-l10n
+- [ ] Run flutter analyze
