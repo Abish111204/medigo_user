@@ -1,3 +1,5 @@
+// lib/main_screen.dart
+
 import 'package:flutter/material.dart';
 import 'package:medigo/l10n/generated/app_localizations.dart';
 import 'package:medigo/pages/booking_page.dart';
@@ -5,8 +7,9 @@ import 'package:medigo/pages/home_page.dart';
 import 'package:medigo/pages/settings_page.dart';
 import 'package:medigo/pages/shops_page.dart';
 import 'package:medigo/supabase_service.dart';
-import 'package:provider/provider.dart'; // <-- 1. IMPORT PROVIDER
-import 'theme_provider.dart'; // <-- 2. IMPORT THEME PROVIDER
+import 'package:provider/provider.dart'; 
+import 'theme_provider.dart';
+import 'package:medigo/pages/find_hospital_page.dart'; 
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -21,6 +24,7 @@ class _MainScreenState extends State<MainScreen> {
   static const List<Widget> _widgetOptions = <Widget>[
     HomePage(),
     ShopsPage(),
+    FindHospitalPage(),
     BookingPage(),
     SettingsPage(),
   ];
@@ -30,7 +34,7 @@ class _MainScreenState extends State<MainScreen> {
       _selectedIndex = index;
     });
   }
-
+  
   void _showEmergencyCallDialog(AppLocalizations translations) {
     showDialog(
       context: context,
@@ -46,6 +50,7 @@ class _MainScreenState extends State<MainScreen> {
             TextButton(
               onPressed: () {
                 Navigator.of(context).pop();
+                // Add code to call emergency services here
               },
               child: Text(
                 translations.confirm,
@@ -63,8 +68,9 @@ class _MainScreenState extends State<MainScreen> {
     final translations = AppLocalizations.of(context)!;
     
     final List<String> pageTitles = [
-      'dashboard', // Special key for our dashboard
+      'dashboard', // Special key
       translations.shops,
+      translations.findHospital,
       translations.yourBookings,
       translations.settings,
     ];
@@ -73,12 +79,29 @@ class _MainScreenState extends State<MainScreen> {
       appBar: CustomAppBar(
         pageTitle: pageTitles[_selectedIndex],
         translations: translations,
-        onProfileTap: () => _onItemTapped(3), 
+        onProfileTap: () => _onItemTapped(4),
         onEmergencyTap: () => _showEmergencyCallDialog(translations),
       ),
-      body: Center(
-        child: _widgetOptions.elementAt(_selectedIndex),
+      
+      // --- THIS IS THE ANIMATION FIX ---
+      // We wrap the body in an AnimatedSwitcher to get the fade effect
+      body: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 200), // Fade duration
+        transitionBuilder: (Widget child, Animation<double> animation) {
+          // Use a simple fade transition
+          return FadeTransition(
+            opacity: animation,
+            child: child,
+          );
+        },
+        child: KeyedSubtree(
+          // Use the index as a key to tell the switcher it's a new page
+          key: ValueKey<int>(_selectedIndex),
+          child: _widgetOptions.elementAt(_selectedIndex),
+        ),
       ),
+      // --- END OF FIX ---
+      
       bottomNavigationBar: BottomNavigationBar(
         items: <BottomNavigationBarItem>[
           BottomNavigationBarItem(
@@ -88,6 +111,10 @@ class _MainScreenState extends State<MainScreen> {
           BottomNavigationBarItem(
             icon: const Icon(Icons.storefront),
             label: translations.shops,
+          ),
+          BottomNavigationBarItem(
+            icon: const Icon(Icons.local_hospital_outlined),
+            label: translations.findHospital,
           ),
           BottomNavigationBarItem(
             icon: const Icon(Icons.calendar_month),
@@ -105,8 +132,9 @@ class _MainScreenState extends State<MainScreen> {
   }
 }
 
-// --- NEW, CORRECTED APP BAR WIDGET ---
-// This new "smart" AppBar fixes the layout bug and adds the theme switcher.
+
+// --- YOUR EXISTING CUSTOM APP BAR ---
+// (No changes needed here)
 
 class CustomAppBar extends StatefulWidget implements PreferredSizeWidget {
   final String pageTitle;
@@ -156,7 +184,6 @@ class _CustomAppBarState extends State<CustomAppBar> {
     }
   }
 
-  // --- NEW: Function to update theme in Supabase ---
   Future<void> _updateTheme(bool isDark) async {
     final themeString = isDark ? 'Dark' : 'Light';
     final userId = supabase.auth.currentUser?.id;
@@ -168,20 +195,16 @@ class _CustomAppBarState extends State<CustomAppBar> {
       }).eq('id', userId);
     } catch (e) {
       print('Error saving theme: $e');
-      // We don't show a snackbar here to keep the UI clean
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    // Get the theme provider
     final themeProvider = Provider.of<ThemeProvider>(context);
     final isDarkMode = themeProvider.themeMode == ThemeMode.dark;
 
     return AppBar(
-      // --- LAYOUT FIX: The "title" is now the dynamic part ---
       title: widget.pageTitle == 'dashboard'
-          // --- 1. IF HOME PAGE: Show the "Welcome" dashboard ---
           ? FutureBuilder<String?>(
               future: _profileNameFuture,
               builder: (context, snapshot) {
@@ -223,7 +246,6 @@ class _CustomAppBarState extends State<CustomAppBar> {
                 );
               },
             )
-          // --- 2. IF OTHER PAGES: Show the page title ---
           : Text(
               widget.pageTitle,
               style: const TextStyle(
@@ -232,9 +254,7 @@ class _CustomAppBarState extends State<CustomAppBar> {
               ),
             ),
       
-      // --- LAYOUT FIX: All icons are now in the 'actions' list ---
       actions: [
-        // --- NEW: THEME SWITCHER BUTTON ---
         IconButton(
           icon: Icon(
             isDarkMode ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
@@ -246,13 +266,12 @@ class _CustomAppBarState extends State<CustomAppBar> {
           },
         ),
 
-        // --- EMERGENCY CALL BUTTON ---
         IconButton(
           icon: Icon(Icons.call, color: Colors.red[700]),
           onPressed: widget.onEmergencyTap,
         ),
       ],
-      automaticallyImplyLeading: false, // Removes the default "back" button
+      automaticallyImplyLeading: false, 
     );
   }
 }

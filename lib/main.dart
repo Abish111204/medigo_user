@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:medigo/l10n/generated/app_localizations.dart';
 import 'package:medigo/locale_provider.dart';
 import 'package:medigo/theme_provider.dart';
-import 'package:medigo/splash_screen.dart'; 
+import 'package:medigo/splash_screen.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'supabase_service.dart'; 
-import 'app_state.dart'; 
+import 'supabase_service.dart';
+import 'app_state.dart';
 
 // A Global key to navigate from anywhere
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
@@ -21,15 +21,13 @@ Future<void> main() async {
 
   initializeSupabase(Supabase.instance.client);
 
-  // --- THE AUTH LISTENER IS REMOVED FROM HERE ---
-  // The SplashScreen will now handle all logic.
-
   runApp(
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (context) => LocaleProvider()),
         ChangeNotifierProvider(create: (context) => ThemeProvider()),
-        ChangeNotifierProvider(create: (context) => AppStateProvider()), 
+        // <<--- FIX: provide AppState (not AppStateProvider)
+        ChangeNotifierProvider(create: (context) => AppState()),
       ],
       child: const MyApp(),
     ),
@@ -44,12 +42,11 @@ class MyApp extends StatelessWidget {
     final localeProvider = Provider.of<LocaleProvider>(context);
     final themeProvider = Provider.of<ThemeProvider>(context);
 
-    // ... (All your theme data remains the same, no changes here)
-    const Color primaryColor = Color(0xFF007BFF); 
+    const Color primaryColor = Color(0xFF007BFF);
     const Color cardColorLight = Colors.white;
-    const Color cardColorDark = Color(0xFF2C2C2E); 
-    const Color scaffoldBgLight = Color(0xFFF8F8F8); 
-    const Color scaffoldBgDark = Color(0xFF1C1C1E); 
+    const Color cardColorDark = Color(0xFF2C2C2E);
+    const Color scaffoldBgLight = Color(0xFFF8F8F8);
+    const Color scaffoldBgDark = Color(0xFF1C1C1E);
 
     final ThemeData lightTheme = ThemeData(
       brightness: Brightness.light,
@@ -60,8 +57,7 @@ class MyApp extends StatelessWidget {
         brightness: Brightness.light,
         background: scaffoldBgLight,
       ),
-      fontFamily: 'Inter', 
-
+      fontFamily: 'Inter',
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -72,7 +68,6 @@ class MyApp extends StatelessWidget {
           fontSize: 20,
         ),
       ),
-      
       cardTheme: CardThemeData(
         elevation: 1,
         color: cardColorLight,
@@ -80,7 +75,6 @@ class MyApp extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
         ),
       ),
-
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           padding: const EdgeInsets.symmetric(vertical: 16),
@@ -100,7 +94,6 @@ class MyApp extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
         ),
       )),
-
       inputDecorationTheme: InputDecorationTheme(
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
@@ -117,7 +110,6 @@ class MyApp extends StatelessWidget {
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       ),
-
       bottomNavigationBarTheme: BottomNavigationBarThemeData(
         selectedItemColor: primaryColor,
         unselectedItemColor: Colors.grey.shade600,
@@ -137,7 +129,6 @@ class MyApp extends StatelessWidget {
         background: scaffoldBgDark,
       ),
       fontFamily: 'Inter',
-
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -148,7 +139,6 @@ class MyApp extends StatelessWidget {
           fontSize: 20,
         ),
       ),
-      
       cardTheme: CardThemeData(
         elevation: 1,
         color: cardColorDark,
@@ -156,7 +146,6 @@ class MyApp extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
         ),
       ),
-
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           padding: const EdgeInsets.symmetric(vertical: 16),
@@ -176,7 +165,6 @@ class MyApp extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
         ),
       )),
-
       inputDecorationTheme: InputDecorationTheme(
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
@@ -193,7 +181,6 @@ class MyApp extends StatelessWidget {
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       ),
-
       bottomNavigationBarTheme: BottomNavigationBarThemeData(
         selectedItemColor: primaryColor,
         unselectedItemColor: Colors.grey.shade400,
@@ -202,8 +189,6 @@ class MyApp extends StatelessWidget {
         elevation: 2,
       ),
     );
-    // ... (End of theme data)
-
 
     return MaterialApp(
       navigatorKey: navigatorKey,
@@ -215,7 +200,7 @@ class MyApp extends StatelessWidget {
       darkTheme: darkTheme,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: const SplashScreen(), 
+      home: const SplashScreen(),
     );
   }
 }

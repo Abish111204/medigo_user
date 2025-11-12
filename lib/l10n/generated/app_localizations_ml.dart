@@ -104,7 +104,7 @@ class AppLocalizationsMl extends AppLocalizations {
   String get searchHospitals => 'ആശുപത്രികളും ക്ലിനിക്കുകളും തിരയുക';
 
   @override
-  String get searchByPlace => 'സ്ഥലം അനുസരിച്ച് തിരയുക';
+  String get searchByPlace => 'സ്ഥലം അനുസരിച്ച് തിരയുക (ഉദാ: കൊച്ചി)';
 
   @override
   String get hospital => 'ആശുപത്രി';
@@ -400,4 +400,20 @@ class AppLocalizationsMl extends AppLocalizations {
   @override
   String get validation_passwordLength =>
       'പാസ്‌വേഡിന് കുറഞ്ഞത് 8 അക്ഷരങ്ങൾ ഉണ്ടായിരിക്കണം.';
+
+  @override
+  String get findHospital => 'ആശുപത്രികൾ';
+
+  @override
+  String get hello => 'ഹലോ,';
+
+  @override
+  String get emergencyCall => 'അടിയന്തര കോൾ';
+
+  @override
+  String get bookings => 'ബുക്കിംഗുകൾ';
+
+  @override
+  String get doctorOnLeave =>
+      'ഡോക്ടർ ഈ തീയതിയിൽ അവധിയിലാണ്. ദയവായി മറ്റൊരു ദിവസം തിരഞ്ഞെടുക്കുക.';
 }

@@ -31,12 +31,50 @@ class _BookingDialogState extends State<BookingDialog> {
   TimeOfDay? _selectedTime;
   bool _isLoading = false;
 
+  // --- NEW: State for leave dates ---
+  bool _isLoadingLeaveDates = true;
+  final List<DateTime> _leaveDates = [];
+  // --- END NEW ---
+
+  // --- NEW: Fetch dates when dialog opens ---
+  @override
+  void initState() {
+    super.initState();
+    _fetchDoctorLeaveDates();
+  }
+  // --- END NEW ---
+
   @override
   void dispose() {
     _nameController.dispose();
     _ageController.dispose();
     super.dispose();
   }
+
+  // --- NEW: Function to get leave dates from Supabase ---
+  Future<void> _fetchDoctorLeaveDates() async {
+    try {
+      final data = await supabase
+          .from('doctor_leave_dates')
+          .select('leave_date')
+          .eq('doctor_id', widget.doctorId); // Use the doctor's ID
+
+      for (var item in (data as List)) {
+        // Parse the date string and add it to our list
+        _leaveDates.add(DateTime.parse(item['leave_date']));
+      }
+        } catch (e) {
+      // It's okay to fail silently, but we log it
+      print('Error fetching leave dates: $e');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoadingLeaveDates = false; // Stop loading
+        });
+      }
+    }
+  }
+  // --- END NEW ---
 
   // Helper function to check if the time is valid
   bool _isTimeWithinBounds(TimeOfDay selectedTime, String? startTime, String? endTime) {
@@ -64,6 +102,7 @@ class _BookingDialogState extends State<BookingDialog> {
     }
   }
 
+  // --- UPDATED: Added a new validation block at the top ---
   Future<void> _confirmBooking() async {
     final translations = AppLocalizations.of(context)!;
     // --- NEW: RUN VALIDATION ---
@@ -77,6 +116,23 @@ class _BookingDialogState extends State<BookingDialog> {
       );
       return;
     }
+
+    // --- NEW: Safety check for leave dates ---
+    final isLeaveDate = _leaveDates.any((leaveDate) =>
+        _selectedDate!.year == leaveDate.year &&
+        _selectedDate!.month == leaveDate.month &&
+        _selectedDate!.day == leaveDate.day);
+        
+    if (isLeaveDate) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(translations.doctorOnLeave), // Using your translation
+          backgroundColor: Colors.red,
+        ),
+      );
+      return; // Stop the booking
+    }
+    // --- END NEW ---
 
     // --- NEW: TIME VALIDATION CHECK ---
     if (!_isTimeWithinBounds(_selectedTime!, widget.consultStartTime, widget.consultEndTime)) {
@@ -154,12 +210,37 @@ class _BookingDialogState extends State<BookingDialog> {
     }
   }
 
+  // --- UPDATED: This whole function is modified ---
   Future<void> _selectDate(BuildContext context) async {
+    // --- NEW: Don't open calendar if still loading schedule ---
+    if (_isLoadingLeaveDates) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Loading doctor schedule...')),
+      );
+      return;
+    }
+    // --- END NEW ---
+
     final DateTime? picked = await showDatePicker(
       context: context,
       initialDate: _selectedDate ?? DateTime.now(),
       firstDate: DateTime.now(),
       lastDate: DateTime.now().add(const Duration(days: 90)),
+      
+      // --- NEW: This is the critical fix ---
+      selectableDayPredicate: (DateTime day) {
+        // Check if 'day' is in the _leaveDates list.
+        // We must compare year, month, and day individually.
+        for (final leaveDate in _leaveDates) {
+          if (day.year == leaveDate.year &&
+              day.month == leaveDate.month &&
+              day.day == leaveDate.day) {
+            return false; // It's a leave date, so it's NOT selectable
+          }
+        }
+        return true; // It's not a leave date, so it IS selectable
+      },
+      // --- END NEW ---
     );
     if (picked != null && picked != _selectedDate) {
       setState(() {

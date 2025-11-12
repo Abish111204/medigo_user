@@ -41,7 +41,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
       if (mounted) {
         // --- THIS IS THE FIX ---
         // 3. Reset the global flag to FALSE
-        Provider.of<AppStateProvider>(context, listen: false).setPasswordRecovery(false);
+        Provider.of<AppState>(context, listen: false).setPasswordRecovery(false);
         // --- END OF FIX ---
 
         _showErrorDialog(translations.passwordUpdatedSuccess,

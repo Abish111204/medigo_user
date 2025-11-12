@@ -103,7 +103,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchHospitals => 'Search Hospitals & Clinics';
 
   @override
-  String get searchByPlace => 'Search by place';
+  String get searchByPlace => 'Search by place (e.g., Kochi)';
 
   @override
   String get hospital => 'Hospital';
@@ -328,13 +328,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get validation_timeOutsideHours =>
-      'Selected time is outside the doctor\'s consulting hours.';
+      'The selected time is outside the doctor\'s consulting hours.';
 
   @override
   String get tokenNumber => 'Token Number';
 
   @override
-  String get yourTokenIs => 'Your token number is';
+  String get yourTokenIs => 'Your token number is:';
 
   @override
   String get validation_slotUnavailable =>
@@ -395,4 +395,20 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get validation_passwordLength =>
       'Password must be at least 8 characters.';
+
+  @override
+  String get findHospital => 'Hospitals';
+
+  @override
+  String get hello => 'Hello,';
+
+  @override
+  String get emergencyCall => 'Emergency Call';
+
+  @override
+  String get bookings => 'Bookings';
+
+  @override
+  String get doctorOnLeave =>
+      'The doctor is on leave on this date. Please select another day.';
 }

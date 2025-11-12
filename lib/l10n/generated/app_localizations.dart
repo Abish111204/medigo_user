@@ -289,7 +289,7 @@ abstract class AppLocalizations {
   /// No description provided for @searchByPlace.
   ///
   /// In en, this message translates to:
-  /// **'Search by place'**
+  /// **'Search by place (e.g., Kochi)'**
   String get searchByPlace;
 
   /// No description provided for @hospital.
@@ -721,7 +721,7 @@ abstract class AppLocalizations {
   /// No description provided for @validation_timeOutsideHours.
   ///
   /// In en, this message translates to:
-  /// **'Selected time is outside the doctor\'s consulting hours.'**
+  /// **'The selected time is outside the doctor\'s consulting hours.'**
   String get validation_timeOutsideHours;
 
   /// No description provided for @tokenNumber.
@@ -733,7 +733,7 @@ abstract class AppLocalizations {
   /// No description provided for @yourTokenIs.
   ///
   /// In en, this message translates to:
-  /// **'Your token number is'**
+  /// **'Your token number is:'**
   String get yourTokenIs;
 
   /// No description provided for @validation_slotUnavailable.
@@ -843,6 +843,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Password must be at least 8 characters.'**
   String get validation_passwordLength;
+
+  /// No description provided for @findHospital.
+  ///
+  /// In en, this message translates to:
+  /// **'Hospitals'**
+  String get findHospital;
+
+  /// No description provided for @hello.
+  ///
+  /// In en, this message translates to:
+  /// **'Hello,'**
+  String get hello;
+
+  /// No description provided for @emergencyCall.
+  ///
+  /// In en, this message translates to:
+  /// **'Emergency Call'**
+  String get emergencyCall;
+
+  /// No description provided for @bookings.
+  ///
+  /// In en, this message translates to:
+  /// **'Bookings'**
+  String get bookings;
+
+  /// No description provided for @doctorOnLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'The doctor is on leave on this date. Please select another day.'**
+  String get doctorOnLeave;
 }
 
 class _AppLocalizationsDelegate

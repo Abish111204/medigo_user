@@ -1,14 +1,23 @@
-import 'package:flutter/material.dart';
+// lib/app_state.dart
+import 'package:flutter/foundation.dart';
 
-// This simple class will act as a global flag to solve our
-// "race condition" bug.
-class AppStateProvider with ChangeNotifier {
-  bool _isPasswordRecovery = false;
+class AppState extends ChangeNotifier {
+  int _pageIndex = 0;
+  bool _isRecoveringPassword = false;
 
-  bool get isPasswordRecovery => _isPasswordRecovery;
+  // Page index used by bottom navigation or routing
+  int get pageIndex => _pageIndex;
+  void setPageIndex(int index) {
+    if (_pageIndex == index) return;
+    _pageIndex = index;
+    notifyListeners();
+  }
 
+  // Password recovery flag used by reset flow
+  bool get isRecoveringPassword => _isRecoveringPassword;
   void setPasswordRecovery(bool value) {
-    _isPasswordRecovery = value;
+    if (_isRecoveringPassword == value) return;
+    _isRecoveringPassword = value;
     notifyListeners();
   }
 }

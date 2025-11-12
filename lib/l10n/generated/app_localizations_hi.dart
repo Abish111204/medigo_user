@@ -104,7 +104,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get searchHospitals => 'अस्पताल और क्लिनिक खोजें';
 
   @override
-  String get searchByPlace => 'जगह के अनुसार खोजें';
+  String get searchByPlace => 'जगह के अनुसार खोजें (जैसे: कोच्चि)';
 
   @override
   String get hospital => 'अस्पताल';
@@ -396,4 +396,20 @@ class AppLocalizationsHi extends AppLocalizations {
   @override
   String get validation_passwordLength =>
       'पासवर्ड कम से कम 8 अक्षरों का होना चाहिए।';
+
+  @override
+  String get findHospital => 'अस्पताल';
+
+  @override
+  String get hello => 'नमस्ते,';
+
+  @override
+  String get emergencyCall => 'आपातकालीन कॉल';
+
+  @override
+  String get bookings => 'बुकिंग';
+
+  @override
+  String get doctorOnLeave =>
+      'डॉक्टर इस तारीख को छुट्टी पर हैं। कृपया कोई और दिन चुनें।';
 }
