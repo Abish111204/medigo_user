@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
-// --- CORRECT IMPORTS ---
 import 'package:medigo/l10n/generated/app_localizations.dart';
 import '../supabase_service.dart';
 import '../locale_provider.dart';
@@ -12,7 +11,7 @@ import '../login_page.dart';
 import 'edit_profile_page.dart'; 
 import 'language_page.dart';
 import 'medical_records_page.dart'; 
-import 'about_page.dart'; // <-- 1. IMPORT THE NEW PAGE
+import 'about_page.dart'; 
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -36,12 +35,14 @@ class _SettingsPageState extends State<SettingsPage> {
     if (userId == null) return null;
 
     try {
+      // --- MODIFIED ---
       final data = await supabase
           .from('profiles')
           .select(
-              'full_name, phone_number, dob, notifications_enabled, language, theme')
+              'first_name, last_name, phone_number, dob, notifications_enabled, language, theme')
           .eq('id', userId)
           .maybeSingle();
+      // --- END MODIFIED ---
 
       if (data != null) {
         if (mounted) {
@@ -259,15 +260,11 @@ class _SettingsPageState extends State<SettingsPage> {
                   leading: const Icon(Icons.info_outline),
                   title: Text(translations.aboutMediGo),
                   trailing: const Icon(Icons.chevron_right),
-                  // --- 2. THIS IS THE CHANGE ---
                   onTap: () {
-                    // REMOVED: showDialog(...)
-                    // ADDED:
                     Navigator.of(context).push(
                       MaterialPageRoute(builder: (context) => const AboutPage()),
                     );
                   },
-                  // --- END OF CHANGE ---
                 ),
                 ListTile(
                   leading: Icon(Icons.delete_forever_outlined, color: Colors.red[700]),
@@ -339,7 +336,16 @@ class _SettingsPageState extends State<SettingsPage> {
                   return const Center(child: CircularProgressIndicator(color: Colors.white));
                 }
                 
-                final profile = snapshot.data!;
+                final profile = snapshot.data ?? {}; // Use empty map as fallback
+                
+                // --- MODIFIED ---
+                final firstName = profile['first_name'] ?? '';
+                final lastName = profile['last_name'] ?? '';
+                final combinedFullName = (firstName.isEmpty && lastName.isEmpty)
+                    ? translations.noNameSet
+                    : '$firstName $lastName'.trim();
+                // --- END MODIFIED ---
+
                 final dob = profile['dob'] != null
                     ? DateFormat('yyyy-MM-dd')
                         .format(DateTime.parse(profile['dob']))
@@ -355,7 +361,9 @@ class _SettingsPageState extends State<SettingsPage> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                profile['full_name'] ?? translations.noNameSet,
+                                // --- MODIFIED ---
+                                combinedFullName,
+                                // --- END MODIFIED ---
                                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                                   color: Colors.white,
                                   fontWeight: FontWeight.bold
@@ -376,12 +384,14 @@ class _SettingsPageState extends State<SettingsPage> {
                           icon: const Icon(Icons.edit_outlined, color: Colors.white),
                           onPressed: () async {
                             if (mounted) {
+                              // Pass the profile map, even if it's empty
                               await Navigator.of(context).push(
                                 MaterialPageRoute(
                                   builder: (context) =>
                                       EditProfilePage(profile: profile),
                                 ),
                               );
+                              // Refresh profile data after edit
                               setState(() {
                                 _profileFuture = _fetchProfile();
                               });

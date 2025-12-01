@@ -127,10 +127,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get findYourShop => 'Find Your Shop';
 
   @override
-  String get searchPharmacies => 'Search Pharmacies & Equipment';
+  String get searchPharmacy => 'Search Pharmacies & Equipment';
 
   @override
-  String get pharmacies => 'Pharmacies';
+  String get pharmacy => 'pharmacy';
 
   @override
   String get equipment => 'Equipment';
@@ -400,6 +400,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get findHospital => 'Hospitals';
 
   @override
+  String get searchPharmacies => 'Search Pharmacies & Equipment';
+
+  @override
   String get hello => 'Hello,';
 
   @override
@@ -411,4 +414,16 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get doctorOnLeave =>
       'The doctor is on leave on this date. Please select another day.';
+
+  @override
+  String get firstName => 'First Name';
+
+  @override
+  String get lastName => 'Last Name';
+
+  @override
+  String get validation_firstNameRequired => 'Please enter a first name';
+
+  @override
+  String get validation_lastNameRequired => 'Please enter a last name';
 }

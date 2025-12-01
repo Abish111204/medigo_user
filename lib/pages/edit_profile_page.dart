@@ -13,7 +13,10 @@ class EditProfilePage extends StatefulWidget {
 
 class _EditProfilePageState extends State<EditProfilePage> {
   final _formKey = GlobalKey<FormState>();
-  late TextEditingController _fullNameController;
+  // --- MODIFIED ---
+  late TextEditingController _firstNameController;
+  late TextEditingController _lastNameController;
+  // --- END MODIFIED ---
   late TextEditingController _phoneController;
   late TextEditingController _dobController;
   DateTime? _selectedDate;
@@ -22,8 +25,12 @@ class _EditProfilePageState extends State<EditProfilePage> {
   @override
   void initState() {
     super.initState();
-    _fullNameController =
-        TextEditingController(text: widget.profile['full_name']);
+    // --- MODIFIED ---
+    _firstNameController =
+        TextEditingController(text: widget.profile['first_name']);
+    _lastNameController =
+        TextEditingController(text: widget.profile['last_name']);
+    // --- END MODIFIED ---
     _phoneController =
         TextEditingController(text: widget.profile['phone_number']);
 
@@ -38,7 +45,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
   @override
   void dispose() {
-    _fullNameController.dispose();
+    // --- MODIFIED ---
+    _firstNameController.dispose();
+    _lastNameController.dispose();
+    // --- END MODIFIED ---
     _phoneController.dispose();
     _dobController.dispose();
     super.dispose();
@@ -60,7 +70,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
   }
 
   Future<void> _saveChanges() async {
-    // --- NEW: RUN VALIDATION ---
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isLoading = true);
@@ -68,11 +77,14 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
     try {
       final userId = supabase.auth.currentUser!.id;
+      // --- MODIFIED ---
       await supabase.from('profiles').update({
-        'full_name': _fullNameController.text.trim(),
+        'first_name': _firstNameController.text.trim(),
+        'last_name': _lastNameController.text.trim(),
         'phone_number': _phoneController.text.trim(),
         'dob': _selectedDate?.toIso8601String(),
       }).eq('id', userId);
+      // --- END MODIFIED ---
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -107,15 +119,15 @@ class _EditProfilePageState extends State<EditProfilePage> {
         child: ListView(
           padding: const EdgeInsets.all(16.0),
           children: [
+            // --- MODIFIED ---
             TextFormField(
-              controller: _fullNameController,
-              decoration: InputDecoration(labelText: translations.fullName),
-              // --- NEW VALIDATION ---
+              controller: _firstNameController,
+              decoration: InputDecoration(labelText: translations.firstName),
               validator: (value) {
                 if (value == null || value.isEmpty) {
-                  return translations.fullName;
+                  return translations.validation_firstNameRequired;
                 }
-                if (value.length < 3) {
+                if (value.length < 2) {
                   return translations.validation_nameMinLength;
                 }
                 return null;
@@ -123,10 +135,21 @@ class _EditProfilePageState extends State<EditProfilePage> {
             ),
             const SizedBox(height: 16),
             TextFormField(
+              controller: _lastNameController,
+              decoration: InputDecoration(labelText: translations.lastName),
+              validator: (value) {
+                if (value == null || value.isEmpty) {
+                  return translations.validation_lastNameRequired;
+                }
+                return null;
+              },
+            ),
+            // --- END MODIFIED ---
+            const SizedBox(height: 16),
+            TextFormField(
               controller: _phoneController,
               decoration: InputDecoration(labelText: translations.phoneNumber),
               keyboardType: TextInputType.phone,
-              // --- NEW VALIDATION ---
               validator: (value) {
                 if (value == null || value.isEmpty) {
                   return translations.phoneNumber;

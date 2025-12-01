@@ -29,12 +29,9 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     _fetchSpecializations();
     _fetchPlaceNames(); 
-
     _placeController.addListener(() {
       if (_searchError != null && _placeController.text.isNotEmpty) {
-        setState(() {
-          _searchError = null;
-        });
+        setState(() { _searchError = null; });
       }
     });
   }
@@ -42,70 +39,47 @@ class _HomePageState extends State<HomePage> {
   Future<void> _fetchSpecializations() async {
     try {
       final data = await supabase.from('specializations').select('id, name');
-      if (data.isEmpty) {
-        return;
-      }
+      if (data.isEmpty) return;
       setState(() {
         _specializations = (data as List)
             .map((item) => {
                   'id': item['id'],
-                  'name': item['name'] ?? 'Unnamed Specialization',
+                  'name': item['name'] ?? 'Unnamed',
                 })
             .toList();
       });
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error fetching specializations: ${e.toString()}')));
-      }
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error fetching specializations: ${e.toString()}')));
     }
   }
 
-  // --- NEW: Helper function to convert "kochi" or "KOCHI" to "Kochi" ---
   String _toTitleCase(String text) {
     if (text.isEmpty) return "";
     return text.split(' ')
-        .map((word) => word.isNotEmpty
-            ? '${word[0].toUpperCase()}${word.substring(1).toLowerCase()}'
-            : '')
+        .map((word) => word.isNotEmpty ? '${word[0].toUpperCase()}${word.substring(1).toLowerCase()}' : '')
         .join(' ');
   }
-  // --- END NEW ---
 
-
-  // --- UPDATED: This function now cleans and de-duplicates the data ---
   Future<void> _fetchPlaceNames() async {
     try {
       final facilityData = await supabase.from('facilities').select('place');
       final shopData = await supabase.from('shops').select('place');
+      final Set<String> placeSet = {}; 
       
-      final Set<String> placeSet = {}; // A Set automatically handles duplicates
-      
-      // We create a helper function to clean the data before adding it
       void addPlace(dynamic item) {
         if (item['place'] != null) {
-          // 1. Trim whitespace: " kottayam " -> "kottayam"
           String cleanPlace = item['place'].toString().trim(); 
-          if (cleanPlace.isNotEmpty) {
-            // 2. Convert to Title Case: "kottayam" -> "Kottayam"
-            placeSet.add(_toTitleCase(cleanPlace));
-          }
+          if (cleanPlace.isNotEmpty) placeSet.add(_toTitleCase(cleanPlace));
         }
       }
-      
       (facilityData as List).forEach(addPlace);
       (shopData as List).forEach(addPlace);
 
       if (mounted) {
-        setState(() {
-          _validPlaces = placeSet.toList()..sort();
-        });
+        setState(() { _validPlaces = placeSet.toList()..sort(); });
       }
-    } catch (e) {
-      print('Error fetching place names: $e');
-    }
+    } catch (e) { print('Error: $e'); }
   }
-  // --- END OF UPDATE ---
 
   Future<void> _search() async {
     final translations = AppLocalizations.of(context)!;
@@ -126,7 +100,6 @@ class _HomePageState extends State<HomePage> {
       return;
     }
     
-    // We now check against the *cleaned* place name
     if (!_validPlaces.any((validPlace) => validPlace.toLowerCase() == _toTitleCase(place).toLowerCase())) {
        setState(() {
         _searchError = translations.validation_invalidPlace;
@@ -144,23 +117,21 @@ class _HomePageState extends State<HomePage> {
     }
 
     try {
-      // We search using the cleaned place name
       final facilityData = await supabase
           .from('facilities')
           .select('id, name, place')
           .eq('type', _selectedType)
-          .ilike('place', '%${_toTitleCase(place)}%'); // Use cleaned name
+          .ilike('place', '%${_toTitleCase(place)}%');
 
       final facilities = facilityData;
       final facilityIds = facilities.map((f) => f['id']).toList();
 
       if (facilityIds.isEmpty) {
-        setState(() {
-          _isLoading = false;
-        }); 
+        setState(() { _isLoading = false; }); 
         return;
       }
       
+      // --- FIX: Removed profile_pic_url from query ---
       final doctorData = await supabase
           .from('doctors')
           .select('id, name, specialization_id, facility_id, consult_start_time, consult_end_time') 
@@ -184,6 +155,7 @@ class _HomePageState extends State<HomePage> {
           'facility_place': facility['place'] ?? 'N/A',
           'start_time': doc['consult_start_time'], 
           'end_time': doc['consult_end_time'],
+          // 'profile_pic_url': doc['profile_pic_url'], // Removed to prevent crash
         });
       }
 
@@ -192,14 +164,9 @@ class _HomePageState extends State<HomePage> {
         _isLoading = false;
       });
 
-    } on PostgrestException catch (e) {
-      setState(() {
-        _searchError = 'Database Error: ${e.message}';
-        _isLoading = false;
-      });
     } catch (e) { 
       setState(() {
-        _searchError = 'An unexpected error occurred: ${e.toString()}';
+        _searchError = 'Error: ${e.toString()}';
         _isLoading = false;
       });
     }
@@ -209,55 +176,6 @@ class _HomePageState extends State<HomePage> {
   void dispose() {
     _placeController.dispose();
     super.dispose();
-  }
-
-  Widget _buildTypeToggle(AppLocalizations translations) {
-    bool isHospital = _selectedType == 'hospital';
-    bool isClinic = _selectedType == 'clinic';
-
-    return Row(
-      children: [
-        Expanded(
-          child: isHospital
-              ? ElevatedButton.icon(
-                  icon: const Icon(Icons.local_hospital, size: 20),
-                  label: Text(translations.hospital),
-                  onPressed: () {},
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
-                )
-              : OutlinedButton.icon(
-                  icon: const Icon(Icons.local_hospital, size: 20),
-                  label: Text(translations.hospital),
-                  onPressed: () => setState(() => _selectedType = 'hospital'),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
-                ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: isClinic
-              ? ElevatedButton.icon(
-                  icon: const Icon(Icons.medical_services, size: 20),
-                  label: Text(translations.clinic),
-                  onPressed: () {},
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
-                )
-              : OutlinedButton.icon(
-                  icon: const Icon(Icons.medical_services, size: 20),
-                  label: Text(translations.clinic),
-                  onPressed: () => setState(() => _selectedType = 'clinic'),
-                   style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
-                ),
-        ),
-      ],
-    ).animate().fadeIn(delay: 200.ms, duration: 400.ms); 
   }
 
   String _formatTime(String? timeStr) {
@@ -273,241 +191,457 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  @override
-  Widget build(BuildContext
- context) {
-    final translations = AppLocalizations.of(context)!;
-    return Scaffold(
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _buildTypeChip(String label, String value, IconData icon) {
+    final isSelected = _selectedType == value;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => setState(() => _selectedType = value),
+        child: AnimatedContainer(
+          duration: 300.ms,
+          curve: Curves.easeInOut,
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          decoration: BoxDecoration(
+            color: isSelected ? Theme.of(context).primaryColor : Theme.of(context).cardColor,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: isSelected ? Theme.of(context).primaryColor : Colors.grey.shade200
+            ),
+            boxShadow: isSelected 
+              ? [BoxShadow(color: Theme.of(context).primaryColor.withOpacity(0.3), blurRadius: 8, offset: const Offset(0, 4))]
+              : [],
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
+              Icon(icon, size: 20, color: isSelected ? Colors.white : Colors.grey),
+              const SizedBox(width: 8),
               Text(
-                translations.findYourCare,
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 24),
-              
-              Autocomplete<String>(
-                optionsBuilder: (TextEditingValue textEditingValue) {
-                  if (textEditingValue.text == '') {
-                    return const Iterable<String>.empty();
-                  }
-                  // Show suggestions based on the *cleaned* list
-                  return _validPlaces.where((String option) {
-                    return option.toLowerCase().contains(textEditingValue.text.toLowerCase());
-                  });
-                },
-                onSelected: (String selection) {
-                  _placeController.text = selection; // Use the selected clean name
-                  setState(() {
-                     _searchError = null;
-                  });
-                },
-                fieldViewBuilder: (BuildContext context, TextEditingController fieldController,
-                                  FocusNode fieldFocusNode, VoidCallback onFieldSubmitted) {
-                  
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (mounted) {
-                      fieldController.text = _placeController.text;
-                    }
-                  });
-                   _placeController.addListener(() {
-                    if (fieldController.text != _placeController.text) {
-                       fieldController.text = _placeController.text;
-                    }
-                  });
-
-                  return TextFormField(
-                    controller: fieldController,
-                    focusNode: fieldFocusNode,
-                    decoration: InputDecoration(
-                      labelText: translations.searchByPlace,
-                      prefixIcon: const Icon(Icons.location_on_outlined),
-                    ),
-                     onChanged: (text) => _placeController.text = text,
-                  );
-                },
-                 optionsViewBuilder: (context, onSelected, options) {
-                  return Align(
-                    alignment: Alignment.topLeft,
-                    child: Material(
-                      elevation: 4.0,
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(maxHeight: 200, maxWidth: MediaQuery.of(context).size.width - 32),
-                        child: ListView.builder(
-                          padding: EdgeInsets.zero,
-                          itemCount: options.length,
-                          itemBuilder: (BuildContext context, int index) {
-                            final String option = options.elementAt(index);
-                            return InkWell(
-                              onTap: () {
-                                onSelected(option);
-                              },
-                              child: ListTile(
-                                title: Text(option),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-
-              const SizedBox(height: 16),
-              _buildTypeToggle(translations),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<String>(
-                initialValue: _selectedSpecialization,
-                hint: Text(translations.selectSpecialization),
-                decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.medical_information_outlined),
-                ),
-                onChanged: (value) {
-                  setState(() {
-                    _selectedSpecialization = value;
-                    if (_searchError == translations.validation_pleaseSelectSpecialization) {
-                      _searchError = null;
-                    }
-                  });
-                },
-                items: _specializations
-                    .map((spec) => DropdownMenuItem(
-                          value: spec['id'].toString(),
-                          child: Text(spec['name'] ?? 'N/A'),
-                        ))
-                    .toList(),
-              ),
-              const SizedBox(height: 16),
-              if (_searchError != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 16.0),
-                  child: Text(
-                    _searchError!,
-                    style: const TextStyle(color: Colors.red),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              ElevatedButton.icon(
-                icon: const Icon(Icons.search),
-                onPressed: _isLoading ? null : _search,
-                label: Text(translations.search.toUpperCase()),
-                style: ElevatedButton.styleFrom(
-                  minimumSize: const Size(double.infinity, 50),
+                label,
+                style: TextStyle(
+                  color: isSelected ? Colors.white : Colors.grey.shade700,
+                  fontWeight: FontWeight.bold
                 ),
               ),
             ],
-          ).animate().fadeIn(duration: 400.ms).slideY(begin: 0.1, end: 0, delay: 100.ms),
-
-
-          const SizedBox(height: 24),
-          Text(
-            translations.results,
-            style: Theme.of(context).textTheme.titleLarge,
           ),
-          const SizedBox(height: 8),
-          
-          _buildResultsSection(translations).animate().fadeIn(delay: 500.ms),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final translations = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      body: ListView(
+        padding: EdgeInsets.zero, // Remove padding here, we will add it inside content
+        children: [
+          // 1. Hero Banner
+          Container(
+            width: double.infinity,
+            height: 220,
+            decoration: BoxDecoration(
+              color: theme.primaryColor,
+              borderRadius: const BorderRadius.only(
+                bottomLeft: Radius.circular(30),
+                bottomRight: Radius.circular(30),
+              ),
+              image: const DecorationImage(
+                image: NetworkImage('https://images.unsplash.com/photo-1631217868264-e5b90bb7e133?auto=format&fit=crop&q=80'),
+                fit: BoxFit.cover,
+                opacity: 0.4, // Darken image for text readability
+                colorFilter: ColorFilter.mode(Colors.black26, BlendMode.darken),
+              ),
+            ),
+            padding: const EdgeInsets.all(24),
+            child: SafeArea(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.2),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: const [
+                         Icon(Icons.verified_user_outlined, color: Colors.white, size: 16),
+                         SizedBox(width: 6),
+                         Text("Trusted Healthcare", style: TextStyle(color: Colors.white, fontSize: 12)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    translations.findYourCare,
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                      height: 1.1,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    "Book appointments with top doctors nearby",
+                    style: theme.textTheme.bodyLarge?.copyWith(color: Colors.white.withOpacity(0.9)),
+                  ),
+                ],
+              ),
+            ),
+          ).animate().fadeIn(),
+
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 2. Search Bar
+                Container(
+                  decoration: BoxDecoration(
+                    color: theme.cardColor,
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.06),
+                        blurRadius: 20,
+                        offset: const Offset(0, 5),
+                      )
+                    ],
+                  ),
+                  child: Autocomplete<String>(
+                    optionsBuilder: (TextEditingValue textEditingValue) {
+                       if (textEditingValue.text == '') return const Iterable<String>.empty();
+                       return _validPlaces.where((String option) {
+                         return option.toLowerCase().contains(textEditingValue.text.toLowerCase());
+                       });
+                    },
+                    onSelected: (selection) {
+                      _placeController.text = selection;
+                      setState(() { _searchError = null; });
+                    },
+                    fieldViewBuilder: (context, controller, focusNode, onSubmitted) {
+                       WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted && controller.text != _placeController.text) {
+                          controller.text = _placeController.text;
+                        }
+                      });
+                      return TextField(
+                        controller: controller,
+                        focusNode: focusNode,
+                        decoration: InputDecoration(
+                          hintText: translations.searchByPlace,
+                          prefixIcon: Icon(Icons.search_rounded, color: theme.primaryColor),
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          filled: false,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                        ),
+                        onChanged: (text) => _placeController.text = text,
+                      );
+                    },
+                    optionsViewBuilder: (context, onSelected, options) {
+                      return Align(
+                        alignment: Alignment.topLeft,
+                        child: Material(
+                          elevation: 8.0,
+                          borderRadius: BorderRadius.circular(12),
+                          color: theme.cardColor,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(maxHeight: 200, maxWidth: MediaQuery.of(context).size.width - 40),
+                            child: ListView.builder(
+                              padding: EdgeInsets.zero,
+                              itemCount: options.length,
+                              itemBuilder: (BuildContext context, int index) {
+                                final String option = options.elementAt(index);
+                                return InkWell(
+                                  onTap: () => onSelected(option),
+                                  child: ListTile(title: Text(option)),
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ).animate().fadeIn(delay: 100.ms).slideY(begin: 0.2, end: 0),
+
+                const SizedBox(height: 24),
+
+                // 3. Type Toggle
+                Row(
+                  children: [
+                    _buildTypeChip(translations.hospital, 'hospital', Icons.local_hospital_rounded),
+                    const SizedBox(width: 12),
+                    _buildTypeChip(translations.clinic, 'clinic', Icons.medical_services_rounded),
+                  ],
+                ),
+
+                const SizedBox(height: 24),
+
+                // 4. Specializations Horizontal List
+                Text(
+                  translations.selectSpecialization,
+                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 110,
+                  child: _specializations.isEmpty 
+                    ? Center(child: Text("Loading specializations...", style: TextStyle(color: Colors.grey)))
+                    : ListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: _specializations.length,
+                    clipBehavior: Clip.none, // Allow shadows
+                    itemBuilder: (context, index) {
+                      final spec = _specializations[index];
+                      final isSelected = _selectedSpecialization == spec['id'].toString();
+                      return GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            _selectedSpecialization = spec['id'].toString();
+                            if (_searchError == translations.validation_pleaseSelectSpecialization) {
+                              _searchError = null;
+                            }
+                          });
+                        },
+                        child: AnimatedContainer(
+                          duration: 200.ms,
+                          margin: const EdgeInsets.only(right: 12, bottom: 10),
+                          width: 90,
+                          decoration: BoxDecoration(
+                            color: isSelected ? theme.primaryColor : theme.cardColor,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: isSelected ? theme.primaryColor : Colors.grey.shade200
+                            ),
+                            boxShadow: [
+                               BoxShadow(
+                                color: isSelected ? theme.primaryColor.withOpacity(0.3) : Colors.black.withOpacity(0.05),
+                                blurRadius: 8,
+                                offset: const Offset(0,4)
+                               )
+                            ],
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.medical_information, 
+                                color: isSelected ? Colors.white : theme.primaryColor,
+                                size: 28,
+                              ),
+                              const SizedBox(height: 8),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                                child: Text(
+                                  spec['name'] ?? '',
+                                  textAlign: TextAlign.center,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: isSelected ? Colors.white : theme.textTheme.bodyMedium?.color,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ).animate().fadeIn(delay: 200.ms),
+
+                // 5. Search Button
+                const SizedBox(height: 10),
+                if (_searchError != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12.0),
+                    child: Text(
+                      _searchError!,
+                      style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                
+                ElevatedButton(
+                  onPressed: _isLoading ? null : _search,
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: const Size(double.infinity, 56),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    elevation: 8,
+                    shadowColor: theme.primaryColor.withOpacity(0.4),
+                  ),
+                  child: _isLoading 
+                    ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) 
+                    : Text(translations.search.toUpperCase(), style: const TextStyle(letterSpacing: 1.0)),
+                ),
+                
+                const SizedBox(height: 30),
+                
+                // 6. Results
+                if (_results.isNotEmpty) ...[
+                   Row(
+                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                     children: [
+                       Text(translations.results, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+                       Text("${_results.length} Found", style: TextStyle(color: theme.primaryColor, fontWeight: FontWeight.bold)),
+                     ],
+                   ),
+                   const SizedBox(height: 16),
+                   _buildResultsList(translations),
+                ] else if (_searchPerformed && !_isLoading) ...[
+                   Center(
+                     child: Column(
+                       children: [
+                         Icon(Icons.search_off_rounded, size: 64, color: Colors.grey.shade300),
+                         const SizedBox(height: 16),
+                         Text("No doctors found matching your criteria.", 
+                            style: TextStyle(color: Colors.grey.shade600),
+                            textAlign: TextAlign.center,
+                         ),
+                       ],
+                     ),
+                   ).animate().fadeIn(duration: 500.ms),
+                ]
+              ],
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildResultsSection(AppLocalizations translations) {
-    if (_isLoading) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(32.0),
-          child: CircularProgressIndicator(),
-        ),
-      );
-    }
+  Widget _buildResultsList(AppLocalizations translations) {
+     return ListView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        padding: EdgeInsets.zero,
+        itemCount: _results.length,
+        itemBuilder: (context, index) {
+          final result = _results[index];
+          
+          String doctorName = result['doctor_name'] ?? 'N/A';
+          String facilityName = result['facility_name'] ?? 'N/A';
+          String address = result['facility_place'] ?? 'N/A';
+          String specName = result['specialization_name'] ?? 'N/A';
+          
+          // --- FIX: Removed use of profile_pic_url ---
+          // String? profilePic = result['profile_pic_url']; 
+          String? profilePic; 
 
-    if (!_searchPerformed) {
-      return const SizedBox.shrink();
-    }
+          String startTime = _formatTime(result['start_time']);
+          String endTime = _formatTime(result['end_time']);
+          String consultingTime = '$startTime - $endTime';
 
-    if (_results.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32.0),
-          child: Text(
-            "No results found. Please try a different search.",
-            style: Theme.of(context).textTheme.titleMedium,
-            textAlign: TextAlign.center,
-          ),
-        ),
-      );
-    }
-
-    return ListView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: _results.length,
-      itemBuilder: (context, index) {
-        final result = _results[index];
-
-        String doctorName = result['doctor_name'] ?? 'N/A';
-        String facilityName = result['facility_name'] ?? 'N/A';
-        String address = result['facility_place'] ?? 'N/A';
-        String specName = result['specialization_name'] ?? 'N/A';
-
-        String startTime = _formatTime(result['start_time']);
-        String endTime = _formatTime(result['end_time']);
-        String consultingTime = '$startTime - $endTime';
-
-        return Card(
-          margin: const EdgeInsets.only(bottom: 12),
-          child: Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(doctorName,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
-                const SizedBox(height: 4),
-                Text('$specName at $facilityName, $address', style: Theme.of(context).textTheme.bodyMedium),
-                const SizedBox(height: 12),
-                
-                Row(
-                  children: [
-                    Icon(Icons.access_time_outlined, color: Colors.grey[600], size: 16),
-                    const SizedBox(width: 8),
-                    Text(
-                      '${translations.consultingTime}: $consultingTime',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
-                    ),
-                  ],
-                ),
-                
-                const SizedBox(height: 12),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: ElevatedButton(
-                    child: Text(translations.book),
-                    onPressed: () {
-                      showDialog(
-                        context: context,
-                        builder: (context) => BookingDialog(
-                          doctorId: result['doctor_id'].toString(),
-                          doctorName: doctorName,
-                          consultStartTime: result['start_time'],
-                          consultEndTime: result['end_time'],
-                        ),
-                      );
-                    },
-                  ),
-                ),
+          return Container(
+            margin: const EdgeInsets.only(bottom: 16),
+            decoration: BoxDecoration(
+              color: Theme.of(context).cardColor,
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: [
+                BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 15, offset: const Offset(0,5))
               ],
             ),
-          )
-        )
-        .animate().fadeIn(delay: (index * 50).ms, duration: 300.ms);
-      },
-    );
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 70,
+                        height: 70,
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).primaryColor.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(16),
+                          image: profilePic != null 
+                              ? DecorationImage(image: NetworkImage(profilePic), fit: BoxFit.cover)
+                              : null
+                        ),
+                        child: profilePic == null 
+                            ? Icon(Icons.person_rounded, size: 32, color: Theme.of(context).primaryColor)
+                            : null,
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(doctorName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                            const SizedBox(height: 4),
+                            Text(specName, style: TextStyle(color: Theme.of(context).primaryColor, fontWeight: FontWeight.w600, fontSize: 13)),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Icon(Icons.location_on, size: 14, color: Colors.grey.shade500),
+                                const SizedBox(width: 4),
+                                Expanded(child: Text("$facilityName, $address", style: TextStyle(color: Colors.grey.shade600, fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                              ],
+                            )
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).scaffoldBackgroundColor,
+                    borderRadius: const BorderRadius.only(
+                      bottomLeft: Radius.circular(20),
+                      bottomRight: Radius.circular(20),
+                    ),
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.access_time_rounded, size: 16, color: Colors.grey.shade600),
+                          const SizedBox(width: 6),
+                          Text(consultingTime, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                        ],
+                      ),
+                      SizedBox(
+                        height: 36,
+                        child: ElevatedButton(
+                          onPressed: () {
+                             showDialog(
+                              context: context,
+                              builder: (context) => BookingDialog(
+                                doctorId: result['doctor_id'].toString(),
+                                doctorName: doctorName,
+                                consultStartTime: result['start_time'],
+                                consultEndTime: result['end_time'],
+                              ),
+                            );
+                          },
+                          style: ElevatedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 20),
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                          child: Text(translations.book, style: const TextStyle(fontSize: 12)),
+                        ),
+                      )
+                    ],
+                  ),
+                )
+              ],
+            ),
+          ).animate().fadeIn(delay: (index * 50).ms).slideY(begin: 0.1, end: 0);
+        },
+     );
   }
 }

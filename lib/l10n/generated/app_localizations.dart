@@ -64,7 +64,7 @@ import 'app_localizations_ml.dart';
 /// property.
 abstract class AppLocalizations {
   AppLocalizations(String locale)
-    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+      : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -87,17 +87,17 @@ abstract class AppLocalizations {
   /// of delegates is preferred or required.
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
-        delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-      ];
+    delegate,
+    GlobalMaterialLocalizations.delegate,
+    GlobalCupertinoLocalizations.delegate,
+    GlobalWidgetsLocalizations.delegate,
+  ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
     Locale('en'),
     Locale('hi'),
-    Locale('ml'),
+    Locale('ml')
   ];
 
   /// No description provided for @welcomeBack.
@@ -334,17 +334,17 @@ abstract class AppLocalizations {
   /// **'Find Your Shop'**
   String get findYourShop;
 
-  /// No description provided for @searchPharmacies.
+  /// No description provided for @searchPharmacy.
   ///
   /// In en, this message translates to:
   /// **'Search Pharmacies & Equipment'**
-  String get searchPharmacies;
+  String get searchPharmacy;
 
-  /// No description provided for @pharmacies.
+  /// No description provided for @pharmacy.
   ///
   /// In en, this message translates to:
-  /// **'Pharmacies'**
-  String get pharmacies;
+  /// **'pharmacy'**
+  String get pharmacy;
 
   /// No description provided for @equipment.
   ///
@@ -850,6 +850,12 @@ abstract class AppLocalizations {
   /// **'Hospitals'**
   String get findHospital;
 
+  /// No description provided for @searchPharmacies.
+  ///
+  /// In en, this message translates to:
+  /// **'Search Pharmacies & Equipment'**
+  String get searchPharmacies;
+
   /// No description provided for @hello.
   ///
   /// In en, this message translates to:
@@ -873,6 +879,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The doctor is on leave on this date. Please select another day.'**
   String get doctorOnLeave;
+
+  /// No description provided for @firstName.
+  ///
+  /// In en, this message translates to:
+  /// **'First Name'**
+  String get firstName;
+
+  /// No description provided for @lastName.
+  ///
+  /// In en, this message translates to:
+  /// **'Last Name'**
+  String get lastName;
+
+  /// No description provided for @validation_firstNameRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a first name'**
+  String get validation_firstNameRequired;
+
+  /// No description provided for @validation_lastNameRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a last name'**
+  String get validation_lastNameRequired;
 }
 
 class _AppLocalizationsDelegate
@@ -904,9 +934,8 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
   }
 
   throw FlutterError(
-    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
-    'an issue with the localizations generation tool. Please file an issue '
-    'on GitHub with a reproducible sample app and the gen-l10n configuration '
-    'that was used.',
-  );
+      'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+      'an issue with the localizations generation tool. Please file an issue '
+      'on GitHub with a reproducible sample app and the gen-l10n configuration '
+      'that was used.');
 }

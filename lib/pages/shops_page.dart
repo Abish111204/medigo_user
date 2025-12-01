@@ -172,7 +172,7 @@ class _ShopsPageState extends State<ShopsPage> {
           child: isPharmacy
               ? ElevatedButton.icon(
                   icon: const Icon(Icons.local_pharmacy, size: 20),
-                  label: Text(translations.pharmacies),
+                  label: Text(translations.pharmacy),
                   onPressed: () {},
                   style: ElevatedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 12),
@@ -180,7 +180,7 @@ class _ShopsPageState extends State<ShopsPage> {
                 )
               : OutlinedButton.icon(
                   icon: const Icon(Icons.local_pharmacy, size: 20),
-                  label: Text(translations.pharmacies),
+                  label: Text(translations.pharmacy),
                   onPressed: () => setState(() => _selectedType = 'pharmacy'),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 12),
@@ -222,7 +222,7 @@ class _ShopsPageState extends State<ShopsPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                translations.searchPharmacies,
+                translations.searchPharmacy,
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 24),

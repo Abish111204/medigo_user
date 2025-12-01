@@ -40,7 +40,7 @@
     "book": "ബുക്ക്",
     "findYourShop": "നിങ്ങളുടെ കട കണ്ടെത്തുക",
     "searchPharmacies": "ഫാർമസികളും ഉപകരണങ്ങളും തിരയുക",
-    "pharmacies": "ഫാർമസികൾ",
+    "pharmacy": "ഫാർമസികൾ",
     "equipment": "ഉപകരണങ്ങൾ",
     "yourBookings": "നിങ്ങളുടെ ബുക്കിംഗുകൾ",
     "noAppointments": "നിങ്ങൾക്ക് അപ്പോയിന്റ്മെന്റുകളൊന്നുമില്ല.",
@@ -199,7 +199,7 @@
 "book": "ബുക്ക്",
 "findYourShop": "നിങ്ങളുടെ കട കണ്ടെത്തുക",
 "searchPharmacies": "ഫാർമസികളും ഉപകരണങ്ങളും തിരയുക",
-"pharmacies": "ഫാർമസികൾ",
+"pharmacy": "ഫാർമസികൾ",
 "equipment": "ഉപകരണങ്ങൾ",
 "yourBookings": "നിങ്ങളുടെ ബുക്കിംഗുകൾ",
 "noAppointments": "നിങ്ങൾക്ക് അപ്പോയിന്റ്മെന്റുകളൊന്നുമില്ല.",
@@ -332,7 +332,7 @@
 "book": "ബുക്ക്",
 "findYourShop": "നിങ്ങളുടെ കട കണ്ടെത്തുക",
 "searchPharmacies": "ഫാർമസികളും ഉപകരണങ്ങളും തിരയുക",
-"pharmacies": "ഫാർമസികൾ",
+"pharmacy": "ഫാർമസികൾ",
 "equipment": "ഉപകരണങ്ങൾ",
 "yourBookings": "നിങ്ങളുടെ ബുക്കിംഗുകൾ",
 "noAppointments": "നിങ്ങൾക്ക് അപ്പോയിന്റ്മെന്റുകളൊന്നുമില്ല.",
@@ -420,7 +420,10 @@
 
 
 
-
+"firstName": "ആദ്യ പേര്",
+    "lastName": "അവസാന പേര്",
+    "validation_firstNameRequired": "ദയവായി ആദ്യ പേര് നൽകുക",
+    "validation_lastNameRequired": "ദയവായി അവസാന പേര് നൽകുക",
 
 
 
@@ -466,8 +469,8 @@
 "results": "ഫലങ്ങൾ",
 "book": "ബുക്ക്",
 "findYourShop": "നിങ്ങളുടെ കട കണ്ടെത്തുക",
-"searchPharmacies": "ഫാർമസികളും ഉപകരണങ്ങളും തിരയുക",
-"pharmacies": "ഫാർമസികൾ",
+"searchPharmacy": "ഫാർമസികളും ഉപകരണങ്ങളും തിരയുക",
+"pharmacy": "ഫാർമസികൾ",
 "equipment": "ഉപകരണങ്ങൾ",
 "yourBookings": "നിങ്ങളുടെ ബുക്കിംഗുകൾ",
 "noAppointments": "നിങ്ങൾക്ക് അപ്പോയിന്റ്മെന്റുകളൊന്നുമില്ല.",

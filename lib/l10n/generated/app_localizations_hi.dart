@@ -128,10 +128,10 @@ class AppLocalizationsHi extends AppLocalizations {
   String get findYourShop => 'अपनी दुकान ढूंढें';
 
   @override
-  String get searchPharmacies => 'फार्मेसियों और उपकरणों की खोज करें';
+  String get searchPharmacy => 'फार्मेसियों और उपकरणों की खोज करें';
 
   @override
-  String get pharmacies => 'फार्मेसी';
+  String get pharmacy => 'फार्मेसी';
 
   @override
   String get equipment => 'उपकरण';
@@ -401,6 +401,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get findHospital => 'अस्पताल';
 
   @override
+  String get searchPharmacies => 'फार्मेसियों और उपकरणों की खोज करें';
+
+  @override
   String get hello => 'नमस्ते,';
 
   @override
@@ -412,4 +415,16 @@ class AppLocalizationsHi extends AppLocalizations {
   @override
   String get doctorOnLeave =>
       'डॉक्टर इस तारीख को छुट्टी पर हैं। कृपया कोई और दिन चुनें।';
+
+  @override
+  String get firstName => 'पहला नाम';
+
+  @override
+  String get lastName => 'अंतिम नाम';
+
+  @override
+  String get validation_firstNameRequired => 'कृपया पहला नाम दर्ज करें';
+
+  @override
+  String get validation_lastNameRequired => 'कृपया अंतिम नाम दर्ज करें';
 }

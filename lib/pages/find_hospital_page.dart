@@ -1,9 +1,7 @@
-// lib/pages/find_hospital_page.dart
-
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:medigo/l10n/generated/app_localizations.dart';
-import 'package:medigo/supabase_service.dart'; // Use your global supabase instance
+import 'package:medigo/supabase_service.dart';
 import 'package:medigo/pages/booking_dialog.dart';
 
 class FindHospitalPage extends StatefulWidget {
@@ -41,12 +39,11 @@ class _FindHospitalPageState extends State<FindHospitalPage> {
     });
 
     try {
-      // Use your 'facilities' table
       final data = await supabase
           .from('facilities')
           .select()
-          .eq('type', 'hospital') // Only show hospitals
-          .ilike('place', '%$query%') // Search by place name
+          .eq('type', 'hospital') 
+          .ilike('place', '%$query%') 
           .order('name', ascending: true);
       
       setState(() {
@@ -55,26 +52,17 @@ class _FindHospitalPageState extends State<FindHospitalPage> {
 
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error searching facilities: ${e.toString()}'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: ${e.toString()}'), backgroundColor: Colors.red));
       }
     } finally {
-      if (mounted) {
-        setState(() { _isLoading = false; });
-      }
+      if (mounted) setState(() { _isLoading = false; });
     }
   }
 
   Future<void> _fetchSpecializations(int facilityId) async {
-    // If we already fetched them, don't do it again
     if (_specializations.containsKey(facilityId)) return;
 
     try {
-      // Call the NEW database function we just made
       final data = await supabase.rpc(
         'get_specializations_for_facility',
         params: {'facility_id_input': facilityId},
@@ -86,14 +74,7 @@ class _FindHospitalPageState extends State<FindHospitalPage> {
         });
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error fetching specializations: ${e.toString()}'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+      // Error handling
     }
   }
 
@@ -102,39 +83,28 @@ class _FindHospitalPageState extends State<FindHospitalPage> {
     if (_doctors.containsKey(key)) return;
 
     try {
-      // This is a simple query on your 'doctors' table
       final data = await supabase
           .from('doctors')
-          .select() // Get all columns for the booking dialog
+          .select()
           .eq('facility_id', facilityId)
           .eq('specialization_id', specializationId);
 
       final doctorsList = (data as List).cast<Map<String, dynamic>>();
 
       if (mounted) {
-        setState(() {
-          _doctors[key] = doctorsList;
-        });
+        setState(() { _doctors[key] = doctorsList; });
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error fetching doctors: ${e.toString()}'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+       // Error handling
     }
   }
 
   void _showBookingDialog(Map<String, dynamic> doctor) {
-    // This now matches your existing BookingDialog
     showDialog(
       context: context,
       builder: (context) {
         return BookingDialog(
-          doctorId: doctor['id'].toString(), // 'id' from doctors table
+          doctorId: doctor['id'].toString(),
           doctorName: doctor['name'],
           consultStartTime: doctor['consult_start_time'],
           consultEndTime: doctor['consult_end_time'],
@@ -149,17 +119,21 @@ class _FindHospitalPageState extends State<FindHospitalPage> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      // The AppBar will be handled by MainScreen.dart
       body: Column(
         children: [
-          // 1. Search Box
-          Padding(
+          Container(
             padding: const EdgeInsets.all(16.0),
+            decoration: BoxDecoration(
+              color: theme.cardColor,
+              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),
+              boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10)]
+            ),
             child: TextField(
               controller: _searchController,
               decoration: InputDecoration(
-                labelText: translations.searchByPlace,
-                prefixIcon: const Icon(Icons.location_on_outlined),
+                hintText: translations.searchByPlace,
+                prefixIcon: Icon(Icons.location_on_outlined, color: theme.primaryColor),
+                border: InputBorder.none,
                 suffixIcon: _searchQuery.isNotEmpty
                   ? IconButton(
                       icon: const Icon(Icons.clear),
@@ -171,15 +145,12 @@ class _FindHospitalPageState extends State<FindHospitalPage> {
                   : null,
               ),
               onChanged: (value) {
-                setState(() {
-                  _searchQuery = value;
-                });
+                setState(() { _searchQuery = value; });
                 _searchFacilities(value.trim());
               },
             ),
-          ).animate().fadeIn(duration: 300.ms).slideY(begin: 0.1, end: 0),
+          ).animate().slideY(begin: -0.2, end: 0),
 
-          // 2. Loading Indicator or Results List
           Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
@@ -193,53 +164,70 @@ class _FindHospitalPageState extends State<FindHospitalPage> {
   Widget _buildResultsList(BuildContext context, ThemeData theme) {
     if (_facilities.isEmpty) {
       return Center(
-        child: Text(
-          _isSearching 
-            ? "No hospitals found for '$_searchQuery'."
-            : "Search by place name (e.g., 'Kochi')",
-          style: theme.textTheme.titleMedium,
-          textAlign: TextAlign.center,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.map_outlined, size: 64, color: Colors.grey.shade300),
+            const SizedBox(height: 16),
+            Text(
+              _isSearching 
+                ? "No hospitals found."
+                : "Enter a location to find hospitals\n(e.g., 'Kochi', 'Delhi')",
+              style: theme.textTheme.titleMedium?.copyWith(color: Colors.grey.shade600),
+              textAlign: TextAlign.center,
+            ),
+          ],
         ),
       ).animate().fadeIn(delay: 200.ms);
     }
 
-    // This is the main list of hospitals
     return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+      padding: const EdgeInsets.all(16.0),
       itemCount: _facilities.length,
       itemBuilder: (context, index) {
         final facility = _facilities[index];
-        final facilityId = facility['id'] as int; // This is 'bigint'
+        final facilityId = facility['id'] as int;
 
         return Card(
-          margin: const EdgeInsets.only(bottom: 12.0),
-          elevation: 2,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          margin: const EdgeInsets.only(bottom: 16.0),
+          elevation: 4,
+          shadowColor: Colors.black.withOpacity(0.1),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           clipBehavior: Clip.antiAlias,
-          child: ExpansionTile(
-            title: Text(facility['name'], style: const TextStyle(fontWeight: FontWeight.bold)),
-            subtitle: Text(facility['place']),
-            leading: CircleAvatar(
-                  backgroundColor: theme.primaryColor.withOpacity(0.1),
-                  child: Icon(Icons.local_hospital_outlined, color: theme.primaryColor),
+          child: Theme(
+            data: theme.copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              collapsedBackgroundColor: theme.cardColor,
+              backgroundColor: theme.cardColor,
+              title: Text(facility['name'], style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              subtitle: Row(
+                children: [
+                  Icon(Icons.location_on, size: 12, color: Colors.grey.shade500),
+                  const SizedBox(width: 4),
+                  Text(facility['place'], style: TextStyle(color: Colors.grey.shade600)),
+                ],
+              ),
+              leading: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: theme.primaryColor.withOpacity(0.1),
+                  shape: BoxShape.circle,
                 ),
-            onExpansionChanged: (isExpanding) {
-              setState(() {
-                _isHospitalExpanded[facilityId] = isExpanding;
-              });
-              if (isExpanding) {
-                _fetchSpecializations(facilityId);
-              }
-            },
-            // This builds the list of Specializations
-            children: [
-              if (_isHospitalExpanded[facilityId] == true)
-                _buildSpecializationList(facilityId, theme)
-            ],
+                child: Icon(Icons.local_hospital, color: theme.primaryColor),
+              ),
+              onExpansionChanged: (isExpanding) {
+                setState(() { _isHospitalExpanded[facilityId] = isExpanding; });
+                if (isExpanding) {
+                  _fetchSpecializations(facilityId);
+                }
+              },
+              children: [
+                if (_isHospitalExpanded[facilityId] == true)
+                  _buildSpecializationList(facilityId, theme)
+              ],
+            ),
           ),
-        )
-        // --- ADDED ANIMATION ---
-        .animate().fadeIn(delay: (index * 50).ms).slideX(begin: 0.1, end: 0);
+        ).animate().fadeIn(delay: (index * 50).ms).slideX(begin: 0.1, end: 0);
       },
     );
   }
@@ -248,17 +236,10 @@ class _FindHospitalPageState extends State<FindHospitalPage> {
     final specs = _specializations[facilityId];
 
     if (specs == null) {
-      return const Padding(
-        padding: EdgeInsets.all(16.0),
-        child: Center(child: CircularProgressIndicator()),
-      );
+      return const Padding(padding: EdgeInsets.all(16.0), child: Center(child: CircularProgressIndicator()));
     }
-
     if (specs.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.all(16.0),
-        child: Center(child: Text('No specializations found for this facility.')),
-      );
+      return const Padding(padding: EdgeInsets.all(16.0), child: Center(child: Text('No specializations listed.')));
     }
 
     return ListView.builder(
@@ -267,26 +248,20 @@ class _FindHospitalPageState extends State<FindHospitalPage> {
       itemCount: specs.length,
       itemBuilder: (context, index) {
         final specialization = specs[index];
-        final specializationId = specialization['id'] as int; // This is 'bigint'
+        final specializationId = specialization['id'] as int;
         final key = '$facilityId-$specializationId';
 
         return ExpansionTile(
-          // --- ADDED UI POLISH ---
-          leading: Icon(Icons.medical_services_outlined, color: theme.primaryColor.withOpacity(0.7)),
-          title: Text(specialization['name'], style: theme.textTheme.titleMedium),
-          tilePadding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 8.0),
+          leading: Icon(Icons.medical_services_outlined, color: theme.primaryColor.withOpacity(0.7), size: 20),
+          title: Text(specialization['name'], style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600)),
+          tilePadding: const EdgeInsets.symmetric(horizontal: 24.0),
           onExpansionChanged: (isExpanding) {
-            if (isExpanding) {
-              _fetchDoctors(facilityId, specializationId);
-            }
+            if (isExpanding) _fetchDoctors(facilityId, specializationId);
           },
-          // This builds the list of Doctors
           children: [
             _buildDoctorList(key, theme)
           ],
-        )
-        // --- ADDED ANIMATION ---
-        .animate().fadeIn(delay: (index * 30).ms).slideX(begin: 0.1, end: 0);
+        );
       },
     );
   }
@@ -294,19 +269,8 @@ class _FindHospitalPageState extends State<FindHospitalPage> {
   Widget _buildDoctorList(String key, ThemeData theme) {
     final doctorsList = _doctors[key];
 
-    if (doctorsList == null) {
-      return const Padding(
-        padding: EdgeInsets.all(16.0),
-        child: Center(child: CircularProgressIndicator()),
-      );
-    }
-    
-    if (doctorsList.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.all(16.0),
-        child: Center(child: Text('No doctors available for this specialty.')),
-      );
-    }
+    if (doctorsList == null) return const Padding(padding: EdgeInsets.all(16.0), child: Center(child: CircularProgressIndicator()));
+    if (doctorsList.isEmpty) return const Padding(padding: EdgeInsets.all(16.0), child: Center(child: Text('No doctors available.')));
 
     return ListView.builder(
       shrinkWrap: true,
@@ -315,48 +279,54 @@ class _FindHospitalPageState extends State<FindHospitalPage> {
       itemBuilder: (context, index) {
         final doctor = doctorsList[index];
         
-        // Format the consulting time
         String startTime = "N/A";
         String endTime = "N/A";
         if(doctor['consult_start_time'] != null) {
-           final time = TimeOfDay(
+           try {
+             final time = TimeOfDay(
               hour: int.parse(doctor['consult_start_time'].split(':')[0]),
               minute: int.parse(doctor['consult_start_time'].split(':')[1]),
             );
-          startTime = time.format(context);
+            startTime = time.format(context);
+           } catch (e) {}
         }
          if(doctor['consult_end_time'] != null) {
-           final time = TimeOfDay(
+           try {
+             final time = TimeOfDay(
               hour: int.parse(doctor['consult_end_time'].split(':')[0]),
               minute: int.parse(doctor['consult_end_time'].split(':')[1]),
             );
-          endTime = time.format(context);
+            endTime = time.format(context);
+           } catch (e) {}
         }
 
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(32, 8, 16, 8),
+        return Container(
+          margin: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: theme.scaffoldBackgroundColor,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Colors.grey.withOpacity(0.1)),
+          ),
           child: ListTile(
+            contentPadding: EdgeInsets.zero,
             leading: CircleAvatar(
-              // Use a placeholder if profile_pic_url is null
-              backgroundImage: (doctor['profile_pic_url'] != null)
-                ? NetworkImage(doctor['profile_pic_url'])
-                : null,
-              child: (doctor['profile_pic_url'] == null) 
-                ? const Icon(Icons.person) 
-                : null,
-            )
-            // --- ADDED ANIMATION ---
-            .animate().scale(delay: (index * 30).ms),
-            title: Text(doctor['name']),
-            subtitle: Text('Available: $startTime - $endTime'),
+              backgroundImage: (doctor['profile_pic_url'] != null) ? NetworkImage(doctor['profile_pic_url']) : null,
+              backgroundColor: Colors.grey.shade200,
+              child: (doctor['profile_pic_url'] == null) ? Icon(Icons.person, color: Colors.grey.shade400) : null,
+            ),
+            title: Text(doctor['name'], style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+            subtitle: Text('Time: $startTime - $endTime', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
             trailing: ElevatedButton(
-              child: Text(AppLocalizations.of(context)!.book),
+              style: ElevatedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
+                minimumSize: const Size(60, 36),
+              ),
+              child: Text(AppLocalizations.of(context)!.book, style: const TextStyle(fontSize: 12)),
               onPressed: () => _showBookingDialog(doctor),
             ),
           ),
-        )
-        // --- ADDED ANIMATION ---
-        .animate().fadeIn(delay: (index * 30).ms).slideX(begin: 0.2, end: 0);
+        ).animate().fadeIn(delay: (index * 50).ms).slideX(begin: 0.1, end: 0);
       },
     );
   }

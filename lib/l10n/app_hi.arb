@@ -40,7 +40,7 @@
     "book": "बुक करें",
     "findYourShop": "अपनी दुकान ढूंढें",
     "searchPharmacies": "फार्मेसियों और उपकरणों की खोज करें",
-    "pharmacies": "फार्मेसी",
+    "pharmacy": "फार्मेसी",
     "equipment": "उपकरण",
     "yourBookings": "आपकी बुकिंग",
     "noAppointments": "आपकी कोई आगामी अपॉइंटMENT नहीं है।",
@@ -180,7 +180,7 @@
 "book": "बुक करें",
 "findYourShop": "अपनी दुकान ढूंढें",
 "searchPharmacies": "फार्मेसियों और उपकरणों की खोज करें",
-"pharmacies": "फार्मेसी",
+"pharmacy": "फार्मेसी",
 "equipment": "उपकरण",
 "yourBookings": "आपकी बुकिंग",
 "noAppointments": "आपकी कोई आगामी अपॉइंटMENT नहीं है।",
@@ -314,7 +314,7 @@
 "book": "बुक करें",
 "findYourShop": "अपनी दुकान ढूंढें",
 "searchPharmacies": "फार्मेसियों और उपकरणों की खोज करें",
-"pharmacies": "फार्मेसी",
+"pharmacy": "फार्मेसी",
 "equipment": "उपकरण",
 "yourBookings": "आपकी बुकिंग",
 "noAppointments": "आपकी कोई आगामी अपॉइंटMENT नहीं है।",
@@ -448,8 +448,8 @@
 "results": "परिणाम",
 "book": "बुक करें",
 "findYourShop": "अपनी दुकान ढूंढें",
-"searchPharmacies": "फार्मेसियों और उपकरणों की खोज करें",
-"pharmacies": "फार्मेसी",
+"searchPharmacy": "फार्मेसियों और उपकरणों की खोज करें",
+"pharmacy": "फार्मेसी",
 "equipment": "उपकरण",
 "yourBookings": "आपकी बुकिंग",
 "noAppointments": "आपकी कोई आगामी अपॉइंटMENT नहीं है।",
@@ -533,7 +533,15 @@
 "validation_passwordLength": "पासवर्ड कम से कम 8 अक्षरों का होना चाहिए।",
 "findHospital": "अस्पताल",
 "bookings": "बुकिंग",
-"doctorOnLeave": "डॉक्टर इस तारीख को छुट्टी पर हैं। कृपया कोई और दिन चुनें।"
+"doctorOnLeave": "डॉक्टर इस तारीख को छुट्टी पर हैं। कृपया कोई और दिन चुनें।",
+
+
+
+
+"firstName": "पहला नाम",
+    "lastName": "अंतिम नाम",
+    "validation_firstNameRequired": "कृपया पहला नाम दर्ज करें",
+    "validation_lastNameRequired": "कृपया अंतिम नाम दर्ज करें"
 }
 
 

@@ -17,8 +17,7 @@ class _BookingPageState extends State<BookingPage> {
   Map<String, Map<String, dynamic>> _doctorDetails = {};
   bool _isLoading = true;
 
-  // --- NEW: State for the filter ---
-  String _activeFilter = 'Confirmed'; // 'Confirmed' or 'Past'
+  String _activeFilter = 'Confirmed'; 
 
   @override
   void initState() {
@@ -124,54 +123,79 @@ class _BookingPageState extends State<BookingPage> {
     }
   }
 
+  Widget buildFilterToggle(AppLocalizations translations) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return Container(
+          height: 45,
+          decoration: BoxDecoration(
+            color: Colors.grey.shade200,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: GestureDetector(
+                  onTap: () => setState(() => _activeFilter = 'Confirmed'),
+                  child: Container(
+                    margin: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: _activeFilter == 'Confirmed' ? Colors.white : Colors.transparent,
+                      borderRadius: BorderRadius.circular(10),
+                      boxShadow: _activeFilter == 'Confirmed' ? [BoxShadow(color: Colors.black12, blurRadius: 2)] : [],
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      translations.filterUpcoming,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: _activeFilter == 'Confirmed' ? Colors.black : Colors.grey.shade600,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: GestureDetector(
+                  onTap: () => setState(() => _activeFilter = 'Past'),
+                  child: Container(
+                    margin: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: _activeFilter == 'Past' ? Colors.white : Colors.transparent,
+                      borderRadius: BorderRadius.circular(10),
+                      boxShadow: _activeFilter == 'Past' ? [BoxShadow(color: Colors.black12, blurRadius: 2)] : [],
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      translations.filterPast,
+                      style: TextStyle(
+                         fontWeight: FontWeight.w600,
+                        color: _activeFilter == 'Past' ? Colors.black : Colors.grey.shade600,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      }
+    ).animate().fadeIn(duration: 300.ms);
+  }
+
   @override
   Widget build(BuildContext context) {
     final translations = AppLocalizations.of(context)!;
-    
-    // --- NEW: STYLED FILTER WIDGET ---
-    Widget buildFilterToggle() {
-      return ToggleButtons(
-        isSelected: [
-          _activeFilter == 'Confirmed',
-          _activeFilter == 'Past',
-        ],
-        onPressed: (index) {
-          setState(() {
-            _activeFilter = (index == 0) ? 'Confirmed' : 'Past';
-          });
-        },
-        borderRadius: BorderRadius.circular(12.0),
-        selectedColor: Theme.of(context).colorScheme.onPrimary,
-        color: Theme.of(context).colorScheme.primary,
-        fillColor: Theme.of(context).colorScheme.primary,
-        renderBorder: true,
-        borderColor: Theme.of(context).colorScheme.primary.withOpacity(0.5),
-        selectedBorderColor: Theme.of(context).colorScheme.primary,
-        constraints: BoxConstraints(
-          minHeight: 40.0,
-          minWidth: (MediaQuery.of(context).size.width - 36) / 2, // Half screen width
-        ),
-        children: [
-          Text(translations.filterUpcoming),
-          Text(translations.filterPast),
-        ],
-      ).animate().fadeIn(duration: 300.ms);
-    }
-    // --- END OF NEW WIDGET ---
 
     return Scaffold(
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
         children: [
-          // Title is now in the AppBar
-          
-          // --- NEW: ADD THE FILTER ---
-          buildFilterToggle(),
+          buildFilterToggle(translations),
           const SizedBox(height: 24),
-          // --- END OF NEW FILTER ---
 
           if (_isLoading)
-            const Center(child: CircularProgressIndicator())
+            const Center(child: Padding(padding: EdgeInsets.only(top: 32), child: CircularProgressIndicator()))
           else
             StreamBuilder<List<Map<String, dynamic>>>(
               stream: _bookingsStream,
@@ -181,18 +205,22 @@ class _BookingPageState extends State<BookingPage> {
                 }
 
                 if (snapshot.hasError) {
-                  return Center(
-                      child: Text('Error: ${snapshot.error.toString()}'));
+                  return Center(child: Text('Error: ${snapshot.error.toString()}'));
                 }
 
                 if (!snapshot.hasData || snapshot.data!.isEmpty) {
-                  // Show "no appointments" for *all* bookings
                   return Center(
                     child: Padding(
                       padding: const EdgeInsets.only(top: 64.0),
-                      child: Text(
-                        translations.noAppointments,
-                        style: Theme.of(context).textTheme.titleMedium,
+                      child: Column(
+                        children: [
+                          Icon(Icons.event_busy, size: 48, color: Colors.grey.shade300),
+                          const SizedBox(height: 16),
+                          Text(
+                            translations.noAppointments,
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Colors.grey),
+                          ),
+                        ],
                       ),
                     ),
                   ).animate().fadeIn();
@@ -200,43 +228,38 @@ class _BookingPageState extends State<BookingPage> {
 
                 final allBookings = snapshot.data!;
                 
-                // --- NEW: FILTER THE LIST ---
                 final List<Map<String, dynamic>> filteredBookings;
                 if (_activeFilter == 'Confirmed') {
                   filteredBookings = allBookings
                       .where((b) => b['status'] == 'Confirmed')
                       .toList();
                 } else {
-                  // "Past" includes Cancelled and Completed
                   filteredBookings = allBookings
                       .where((b) => b['status'] == 'Cancelled' || b['status'] == 'Completed')
                       .toList();
                 }
-                // --- END OF FILTER LOGIC ---
 
-                // --- NEW: SHOW DYNAMIC EMPTY MESSAGE ---
                 if (filteredBookings.isEmpty) {
                    return Center(
                     child: Padding(
                       padding: const EdgeInsets.only(top: 64.0),
                       child: Text(
                         _activeFilter == 'Confirmed' 
-                          ? translations.noAppointments // "You have no upcoming appointments"
-                          : translations.noPastAppointments, // "You have no past appointments"
-                        style: Theme.of(context).textTheme.titleMedium,
+                          ? translations.noAppointments
+                          : translations.noPastAppointments,
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Colors.grey),
                         textAlign: TextAlign.center,
                       ),
                     ),
                   ).animate().fadeIn();
                 }
-                // --- END OF DYNAMIC MESSAGE ---
 
                 return ListView.builder(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
-                  itemCount: filteredBookings.length, // Use filtered list
+                  itemCount: filteredBookings.length, 
                   itemBuilder: (context, index) {
-                    final booking = filteredBookings[index]; // Use filtered list
+                    final booking = filteredBookings[index]; 
                     final details = _doctorDetails[booking['doctor_id'].toString()];
                     return _buildBookingCard(booking, details, translations)
                         .animate()
@@ -262,18 +285,30 @@ class _BookingPageState extends State<BookingPage> {
     try {
       if (booking['appointment_date'] != null) {
         final date = DateTime.parse(booking['appointment_date']);
-        formattedDate = DateFormat('EEE, MMMM d, yyyy').format(date);
+        formattedDate = DateFormat('EEE, MMM d, yyyy').format(date);
       }
     } catch (e) {
       // ignore
     }
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
+    Color statusColor;
+    if (status == 'Confirmed') statusColor = Colors.green;
+    else if (status == 'Cancelled') statusColor = Colors.red;
+    else statusColor = Colors.grey;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 5)),
+        ],
+      ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         onTap: () {
-          showDialog(
+           showDialog(
             context: context, 
             builder: (context) => BookingDetailsDialog(
               booking: booking,
@@ -281,91 +316,69 @@ class _BookingPageState extends State<BookingPage> {
             )
           );
         },
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(16),
           child: Row(
             children: [
+              // Left Color Strip indicating status
               Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).primaryColor.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(Icons.calendar_today, color: Theme.of(context).primaryColor),
+                width: 6,
+                height: 100,
+                color: statusColor,
               ),
-              const SizedBox(width: 16),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      doctorName,
-                      style: Theme.of(context)
-                          .textTheme
-                          .titleMedium
-                          ?.copyWith(fontWeight: FontWeight.bold),
-                    ),
-                    Text(facilityName, style: Theme.of(context).textTheme.bodyMedium),
-                     const SizedBox(height: 4),
-                    Text(
-                      formattedDate,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey[600]),
-                    ),
-                  ],
+                child: Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(doctorName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                              const SizedBox(height: 4),
+                              Text(facilityName, style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
+                            ],
+                          ),
+                          // Status Chip
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: statusColor.withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              status,
+                              style: TextStyle(
+                                color: statusColor,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 11
+                              ),
+                            ),
+                          )
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Icon(Icons.calendar_today_outlined, size: 14, color: Colors.grey.shade500),
+                          const SizedBox(width: 6),
+                          Text(formattedDate, style: TextStyle(fontWeight: FontWeight.w500, color: Colors.grey.shade800)),
+                          const Spacer(),
+                          Icon(Icons.arrow_forward_ios, size: 12, color: Colors.grey.shade300),
+                        ],
+                      )
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(width: 8),
-              _StatusBadge(status: status, translations: translations),
             ],
           ),
         ),
       ),
-    );
-  }
-}
-
-class _StatusBadge extends StatelessWidget {
-  final String status;
-  final AppLocalizations translations;
-  const _StatusBadge({required this.status, required this.translations});
-
-  @override
-  Widget build(BuildContext context) {
-    Color color;
-    String text;
-    IconData icon;
-
-    switch (status) {
-      case 'Cancelled':
-        color = Colors.red;
-        text = translations.statusCancelled;
-        icon = Icons.cancel;
-        break;
-      case 'Completed':
-        color = Colors.grey;
-        text = translations.statusCompleted;
-        icon = Icons.check_circle;
-        break;
-      case 'Confirmed': 
-      default:
-        color = Colors.green;
-        text = translations.statusConfirmed; 
-        icon = Icons.check_circle;
-    }
-
-    return Column(
-      children: [
-        Icon(icon, color: color, size: 20),
-        const SizedBox(height: 4),
-        Text(
-          text,
-          style: TextStyle(
-            color: color,
-            fontWeight: FontWeight.bold,
-            fontSize: 12,
-          ),
-        ),
-      ],
     );
   }
 }

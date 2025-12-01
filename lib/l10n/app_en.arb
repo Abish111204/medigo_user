@@ -39,8 +39,8 @@
     "results": "Results",
     "book": "Book",
     "findYourShop": "Find Your Shop",
-    "searchPharmacies": "Search Pharmacies & Equipment",
-    "pharmacies": "Pharmacies",
+    "searchPharmacy": "Search Pharmacies & Equipment",
+    "pharmacy": "pharmacy",
     "equipment": "Equipment",
     "yourBookings": "Your Bookings",
     "noAppointments": "You have no upcoming appointments.",
@@ -174,7 +174,7 @@
 "book": "Book",
 "findYourShop": "Find Your Shop",
 "searchPharmacies": "Search Pharmacies & Equipment",
-"pharmacies": "Pharmacies",
+"pharmacy": "pharmacy",
 "equipment": "Equipment",
 "yourBookings": "Your Bookings",
 "noAppointments": "You have no upcoming appointments.",
@@ -313,7 +313,7 @@
 "book": "Book",
 "findYourShop": "Find Your Shop",
 "searchPharmacies": "Search Pharmacies & Equipment",
-"pharmacies": "Pharmacies",
+"pharmacy": "pharmacy",
 "equipment": "Equipment",
 "yourBookings": "Your Bookings",
 "noAppointments": "You have no upcoming appointments.",
@@ -404,7 +404,10 @@
 
 
 
-
+"firstName": "First Name",
+    "lastName": "Last Name",
+    "validation_firstNameRequired": "Please enter a first name",
+    "validation_lastNameRequired": "Please enter a last name",
 
 
 
@@ -452,7 +455,7 @@
 "book": "Book",
 "findYourShop": "Find Your Shop",
 "searchPharmacies": "Search Pharmacies & Equipment",
-"pharmacies": "Pharmacies",
+"pharmacy": "pharmacy",
 "equipment": "Equipment",
 "yourBookings": "Your Bookings",
 "noAppointments": "You have no upcoming appointments.",

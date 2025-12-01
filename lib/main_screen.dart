@@ -1,5 +1,3 @@
-// lib/main_screen.dart
-
 import 'package:flutter/material.dart';
 import 'package:medigo/l10n/generated/app_localizations.dart';
 import 'package:medigo/pages/booking_page.dart';
@@ -10,6 +8,7 @@ import 'package:medigo/supabase_service.dart';
 import 'package:provider/provider.dart'; 
 import 'theme_provider.dart';
 import 'package:medigo/pages/find_hospital_page.dart'; 
+import 'package:flutter_animate/flutter_animate.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -41,21 +40,21 @@ class _MainScreenState extends State<MainScreen> {
       builder: (BuildContext context) {
         return AlertDialog(
           title: Text(translations.confirmEmergencyCall),
-          content: Text("Are you sure you want to call emergency services?"), 
+          content: const Text("Are you sure you want to call emergency services?"), 
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
               child: Text(translations.cancel),
             ),
-            TextButton(
+            ElevatedButton.icon(
               onPressed: () {
                 Navigator.of(context).pop();
-                // Add code to call emergency services here
+                // Add call functionality here
               },
-              child: Text(
-                translations.confirm,
-                style: TextStyle(color: Colors.red[700]),
-              ),
+              icon: const Icon(Icons.call),
+              label: Text(translations.confirm),
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
             ),
           ],
         );
@@ -83,58 +82,66 @@ class _MainScreenState extends State<MainScreen> {
         onEmergencyTap: () => _showEmergencyCallDialog(translations),
       ),
       
-      // --- THIS IS THE ANIMATION FIX ---
-      // We wrap the body in an AnimatedSwitcher to get the fade effect
       body: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 200), // Fade duration
+        duration: const Duration(milliseconds: 300),
         transitionBuilder: (Widget child, Animation<double> animation) {
-          // Use a simple fade transition
           return FadeTransition(
             opacity: animation,
-            child: child,
+            child: SlideTransition(
+              position: Tween<Offset>(begin: const Offset(0, 0.05), end: Offset.zero).animate(animation),
+              child: child
+            ),
           );
         },
         child: KeyedSubtree(
-          // Use the index as a key to tell the switcher it's a new page
           key: ValueKey<int>(_selectedIndex),
           child: _widgetOptions.elementAt(_selectedIndex),
         ),
       ),
-      // --- END OF FIX ---
       
-      bottomNavigationBar: BottomNavigationBar(
-        items: <BottomNavigationBarItem>[
-          BottomNavigationBarItem(
-            icon: const Icon(Icons.home_filled),
-            label: translations.home,
-          ),
-          BottomNavigationBarItem(
-            icon: const Icon(Icons.storefront),
-            label: translations.shops,
-          ),
-          BottomNavigationBarItem(
-            icon: const Icon(Icons.local_hospital_outlined),
-            label: translations.findHospital,
-          ),
-          BottomNavigationBarItem(
-            icon: const Icon(Icons.calendar_month),
-            label: translations.booking,
-          ),
-          BottomNavigationBarItem(
-            icon: const Icon(Icons.settings),
-            label: translations.settings,
-          ),
-        ],
-        currentIndex: _selectedIndex,
-        onTap: _onItemTapped,
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, -5))],
+        ),
+        child: BottomNavigationBar(
+          items: <BottomNavigationBarItem>[
+            BottomNavigationBarItem(
+              icon: const Icon(Icons.home_rounded),
+              activeIcon: const Icon(Icons.home_rounded),
+              label: translations.home,
+            ),
+            BottomNavigationBarItem(
+              icon: const Icon(Icons.storefront_rounded),
+              activeIcon: const Icon(Icons.storefront_rounded),
+              label: translations.shops,
+            ),
+            BottomNavigationBarItem(
+              icon: const Icon(Icons.local_hospital_rounded),
+              activeIcon: const Icon(Icons.local_hospital_rounded),
+              label: 'Find',
+            ),
+            BottomNavigationBarItem(
+              icon: const Icon(Icons.calendar_month_rounded),
+              activeIcon: const Icon(Icons.calendar_month_rounded),
+              label: translations.booking,
+            ),
+            BottomNavigationBarItem(
+              icon: const Icon(Icons.settings_rounded),
+              activeIcon: const Icon(Icons.settings_rounded),
+              label: translations.settings,
+            ),
+          ],
+          currentIndex: _selectedIndex,
+          onTap: _onItemTapped,
+          type: BottomNavigationBarType.fixed,
+          showUnselectedLabels: true,
+          selectedFontSize: 12,
+          unselectedFontSize: 12,
+        ),
       ),
     );
   }
 }
-
-
-// --- YOUR EXISTING CUSTOM APP BAR ---
-// (No changes needed here)
 
 class CustomAppBar extends StatefulWidget implements PreferredSizeWidget {
   final String pageTitle;
@@ -173,13 +180,16 @@ class _CustomAppBarState extends State<CustomAppBar> {
       
       final data = await supabase
           .from('profiles')
-          .select('full_name')
+          .select('first_name, last_name')
           .eq('id', userId)
           .single();
           
-      return data['full_name'];
+      final firstName = data['first_name'] as String? ?? '';
+      final lastName = data['last_name'] as String? ?? '';
+      final fullName = '$firstName $lastName'.trim();
+      return fullName.isEmpty ? null : fullName;
+
     } catch (e) {
-      print('Error fetching profile name: $e');
       return null;
     }
   }
@@ -188,14 +198,9 @@ class _CustomAppBarState extends State<CustomAppBar> {
     final themeString = isDark ? 'Dark' : 'Light';
     final userId = supabase.auth.currentUser?.id;
     if (userId == null) return;
-
     try {
-      await supabase.from('profiles').update({
-        'theme': themeString,
-      }).eq('id', userId);
-    } catch (e) {
-      print('Error saving theme: $e');
-    }
+      await supabase.from('profiles').update({'theme': themeString}).eq('id', userId);
+    } catch (e) {}
   }
 
   @override
@@ -208,18 +213,24 @@ class _CustomAppBarState extends State<CustomAppBar> {
           ? FutureBuilder<String?>(
               future: _profileNameFuture,
               builder: (context, snapshot) {
-                String name = snapshot.data ?? '...';
+                String name = snapshot.data ?? 'Guest';
                 return Row(
                   children: [
                     GestureDetector(
-                      onTap: widget.onProfileTap, // Tap to go to Settings
-                      child: CircleAvatar(
-                        radius: 18,
-                        backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1),
-                        child: Icon(
-                          Icons.person_outline,
-                          size: 20,
-                          color: Theme.of(context).primaryColor,
+                      onTap: widget.onProfileTap, 
+                      child: Hero(
+                        tag: 'profile_avatar',
+                        child: Container(
+                          padding: const EdgeInsets.all(2),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Theme.of(context).primaryColor, width: 1.5),
+                          ),
+                          child: CircleAvatar(
+                            radius: 16,
+                            backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1),
+                            child: Icon(Icons.person, size: 18, color: Theme.of(context).primaryColor),
+                          ),
                         ),
                       ),
                     ),
@@ -228,47 +239,58 @@ class _CustomAppBarState extends State<CustomAppBar> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           "Welcome back,",
-                          style: TextStyle(fontSize: 12, color: Colors.grey),
+                          style: TextStyle(fontSize: 11, color: Colors.grey.shade500, fontWeight: FontWeight.normal),
                         ),
                         Text(
                           name,
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
-                            fontSize: 16,
+                            fontSize: 15,
                             color: Theme.of(context).textTheme.bodyLarge?.color,
                           ),
-                        ),
+                        ).animate().fadeIn(),
                       ],
                     ),
                   ],
                 );
               },
             )
-          : Text(
-              widget.pageTitle,
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 20,
-              ),
-            ),
+          : Text(widget.pageTitle),
       
       actions: [
         IconButton(
           icon: Icon(
-            isDarkMode ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+            isDarkMode ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+            color: Theme.of(context).iconTheme.color,
           ),
           onPressed: () {
             final newMode = isDarkMode ? ThemeMode.light : ThemeMode.dark;
             themeProvider.setThemeMode(newMode);
-            _updateTheme(!isDarkMode); // Save the new setting
+            _updateTheme(!isDarkMode); 
           },
         ),
 
-        IconButton(
-          icon: Icon(Icons.call, color: Colors.red[700]),
-          onPressed: widget.onEmergencyTap,
+        Container(
+          margin: const EdgeInsets.only(right: 16, left: 8),
+          decoration: BoxDecoration(
+            color: Colors.red.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: IconButton(
+            icon: const Icon(Icons.emergency_share, color: Colors.red),
+            onPressed: widget.onEmergencyTap,
+            tooltip: "Emergency Call",
+          ),
+        )
+        // --- FIX: REPLACED .pulse() with .scale() ---
+        .animate(
+          onPlay: (controller) => controller.repeat(reverse: true),
+        ).scale(
+          duration: 1.seconds, 
+          begin: const Offset(1.0, 1.0), 
+          end: const Offset(1.1, 1.1)
         ),
       ],
       automaticallyImplyLeading: false, 
