@@ -1,9 +1,10 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:medigo/l10n/generated/app_localizations.dart';
 import '../supabase_service.dart';
 import 'package:intl/intl.dart';
-import 'booking_details_dialog.dart'; 
-import 'package:flutter_animate/flutter_animate.dart'; 
+import 'package:flutter_animate/flutter_animate.dart';
+import 'booking_details_dialog.dart';
 
 class BookingPage extends StatefulWidget {
   const BookingPage({super.key});
@@ -12,372 +13,418 @@ class BookingPage extends StatefulWidget {
   State<BookingPage> createState() => _BookingPageState();
 }
 
-class _BookingPageState extends State<BookingPage> {
-  Stream<List<Map<String, dynamic>>>? _bookingsStream;
+class _BookingPageState extends State<BookingPage> with SingleTickerProviderStateMixin {
+  late TabController _tabController;
+  
+  // Data Streams & Lists
+  Stream<List<Map<String, dynamic>>>? _doctorBookingsStream;
   Map<String, Map<String, dynamic>> _doctorDetails = {};
-  bool _isLoading = true;
+  List<Map<String, dynamic>> _labOrders = [];
+  List<Map<String, dynamic>> _shopOrders = [];
+  
+  // Subscriptions
+  StreamSubscription? _labSubscription;
+  StreamSubscription? _shopSubscription;
 
-  String _activeFilter = 'Confirmed'; 
+  // Filter State (Shared across tabs)
+  String _currentFilter = 'Active'; // 'Active' or 'History'
 
   @override
   void initState() {
     super.initState();
-    _initializeBookings();
+    _tabController = TabController(length: 3, vsync: this);
+    _initializeData();
   }
 
-  void _initializeBookings() {
-    final userId = supabase.auth.currentUser?.id;
-    if (userId == null) {
-      setState(() {
-        _isLoading = false;
-      });
-      return;
-    }
+  @override
+  void dispose() {
+    _tabController.dispose();
+    _labSubscription?.cancel();
+    _shopSubscription?.cancel();
+    super.dispose();
+  }
 
-    _bookingsStream = supabase
+  void _initializeData() {
+    final userId = supabase.auth.currentUser?.id;
+    if (userId == null) return;
+
+    // 1. Doctor Stream
+    _doctorBookingsStream = supabase
         .from('appointments')
         .stream(primaryKey: ['id'])
         .eq('user_id', userId)
         .order('appointment_date', ascending: false);
 
-    _bookingsStream!.listen((bookings) {
+    _doctorBookingsStream!.listen((bookings) {
       _fetchDoctorDetailsForBookings(bookings);
-    }, onError: (e) {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
     });
+
+    // 2. Lab Stream
+    _labSubscription = supabase
+        .from('lab_orders')
+        .stream(primaryKey: ['id'])
+        .eq('user_id', userId)
+        .order('created_at', ascending: false)
+        .listen((_) => _fetchLabOrders(userId));
+
+    // 3. Shop Stream
+    _shopSubscription = supabase
+        .from('orders')
+        .stream(primaryKey: ['id'])
+        .eq('user_id', userId)
+        .order('created_at', ascending: false)
+        .listen((_) => _fetchShopOrders(userId));
   }
 
-  Future<void> _fetchDoctorDetailsForBookings(
-      List<Map<String, dynamic>> bookings) async {
-    if (bookings.isEmpty) {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
-      return;
-    }
-
-    final doctorIds = bookings.map((b) => b['doctor_id']).toSet().toList();
-     if (doctorIds.isEmpty) {
-      if (mounted) {
-        setState(() { _isLoading = false; });
-      }
-      return;
-    }
-
+  Future<void> _fetchLabOrders(String userId) async {
     try {
-      final doctorData = await supabase
-          .from('doctors')
-          .select('id, name, specialization_id, facility_id')
-          .filter('id', 'in', doctorIds);
-
-      final doctors = (doctorData as List);
-      final facilityIds = doctors.map((d) => d['facility_id']).toSet().toList();
-      final specIds =
-          doctors.map((d) => d['specialization_id']).toSet().toList();
-
-      final facilityData = await supabase
-          .from('facilities')
-          .select('id, name, place')
-          .filter('id', 'in', facilityIds);
-      final facilityMap = {for (var f in (facilityData as List)) f['id']: f};
-
-      final specData = await supabase
-          .from('specializations')
-          .select('id, name')
-          .filter('id', 'in', specIds);
-      final specMap = {for (var s in (specData as List)) s['id']: s['name']};
-
-      final Map<String, Map<String, dynamic>> detailsMap = {};
-      for (var doc in doctors) {
-        final facility = facilityMap[doc['facility_id']];
-        final specName = specMap[doc['specialization_id']] ?? 'N/A';
-
-        detailsMap[doc['id'].toString()] = {
-          'doctor_name': doc['name'] ?? 'No Name',
-          'facility_name': facility?['name'] ?? 'N/A',
-          'facility_place': facility?['place'] ?? 'N/A',
-          'specialization_name': specName,
-        };
-      }
-
-      if (mounted) {
-        setState(() {
-          _doctorDetails = detailsMap;
-          _isLoading = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error fetching doctor details: ${e.toString()}')));
-      }
-    }
+      final data = await supabase
+          .from('lab_orders')
+          .select('*, labs(name, place), lab_order_items(test_name)')
+          .eq('user_id', userId)
+          .order('booking_date', ascending: false);
+      if (mounted) setState(() => _labOrders = List<Map<String, dynamic>>.from(data));
+    } catch (e) { print("Lab Error: $e"); }
   }
 
-  Widget buildFilterToggle(AppLocalizations translations) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return Container(
-          height: 45,
-          decoration: BoxDecoration(
-            color: Colors.grey.shade200,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: GestureDetector(
-                  onTap: () => setState(() => _activeFilter = 'Confirmed'),
-                  child: Container(
-                    margin: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: _activeFilter == 'Confirmed' ? Colors.white : Colors.transparent,
-                      borderRadius: BorderRadius.circular(10),
-                      boxShadow: _activeFilter == 'Confirmed' ? [BoxShadow(color: Colors.black12, blurRadius: 2)] : [],
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      translations.filterUpcoming,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        color: _activeFilter == 'Confirmed' ? Colors.black : Colors.grey.shade600,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              Expanded(
-                child: GestureDetector(
-                  onTap: () => setState(() => _activeFilter = 'Past'),
-                  child: Container(
-                    margin: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: _activeFilter == 'Past' ? Colors.white : Colors.transparent,
-                      borderRadius: BorderRadius.circular(10),
-                      boxShadow: _activeFilter == 'Past' ? [BoxShadow(color: Colors.black12, blurRadius: 2)] : [],
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      translations.filterPast,
-                      style: TextStyle(
-                         fontWeight: FontWeight.w600,
-                        color: _activeFilter == 'Past' ? Colors.black : Colors.grey.shade600,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      }
-    ).animate().fadeIn(duration: 300.ms);
+  Future<void> _fetchShopOrders(String userId) async {
+    try {
+      final data = await supabase
+          .from('orders')
+          .select('*, shops(name, place), order_items(product_name, quantity, price)')
+          .eq('user_id', userId)
+          .order('created_at', ascending: false);
+      if (mounted) setState(() => _shopOrders = List<Map<String, dynamic>>.from(data));
+    } catch (e) { print("Shop Error: $e"); }
+  }
+
+  Future<void> _fetchDoctorDetailsForBookings(List<Map<String, dynamic>> bookings) async {
+     if(bookings.isEmpty) return;
+     final doctorIds = bookings.map((b) => b['doctor_id']).toSet().toList();
+     if(doctorIds.isEmpty) return;
+     
+     try {
+       final docData = await supabase.from('doctors').select('id, name, facility_id').filter('id', 'in', doctorIds);
+       final Map<String, Map<String, dynamic>> details = {};
+       for(var d in docData) details[d['id'].toString()] = {'doctor_name': d['name']};
+       if(mounted) setState(() { _doctorDetails = details; });
+     } catch(e) { /* ignore */ }
   }
 
   @override
   Widget build(BuildContext context) {
-    final translations = AppLocalizations.of(context)!;
-
     return Scaffold(
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+      backgroundColor: Colors.grey.shade50,
+      appBar: AppBar(
+        title: const Text("My Activity"),
+        elevation: 0,
+        backgroundColor: Colors.white,
+        bottom: TabBar(
+          controller: _tabController,
+          labelColor: Theme.of(context).primaryColor,
+          indicatorColor: Theme.of(context).primaryColor,
+          labelStyle: const TextStyle(fontWeight: FontWeight.bold),
+          tabs: const [
+            Tab(text: "Doctor"),
+            Tab(text: "Lab Tests"),
+            Tab(text: "Pharmacy"),
+          ],
+        ),
+      ),
+      body: Column(
         children: [
-          buildFilterToggle(translations),
-          const SizedBox(height: 24),
-
-          if (_isLoading)
-            const Center(child: Padding(padding: EdgeInsets.only(top: 32), child: CircularProgressIndicator()))
-          else
-            StreamBuilder<List<Map<String, dynamic>>>(
-              stream: _bookingsStream,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting && _doctorDetails.isEmpty) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-
-                if (snapshot.hasError) {
-                  return Center(child: Text('Error: ${snapshot.error.toString()}'));
-                }
-
-                if (!snapshot.hasData || snapshot.data!.isEmpty) {
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 64.0),
-                      child: Column(
-                        children: [
-                          Icon(Icons.event_busy, size: 48, color: Colors.grey.shade300),
-                          const SizedBox(height: 16),
-                          Text(
-                            translations.noAppointments,
-                            style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Colors.grey),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ).animate().fadeIn();
-                }
-
-                final allBookings = snapshot.data!;
-                
-                final List<Map<String, dynamic>> filteredBookings;
-                if (_activeFilter == 'Confirmed') {
-                  filteredBookings = allBookings
-                      .where((b) => b['status'] == 'Confirmed')
-                      .toList();
-                } else {
-                  filteredBookings = allBookings
-                      .where((b) => b['status'] == 'Cancelled' || b['status'] == 'Completed')
-                      .toList();
-                }
-
-                if (filteredBookings.isEmpty) {
-                   return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 64.0),
-                      child: Text(
-                        _activeFilter == 'Confirmed' 
-                          ? translations.noAppointments
-                          : translations.noPastAppointments,
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Colors.grey),
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  ).animate().fadeIn();
-                }
-
-                return ListView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: filteredBookings.length, 
-                  itemBuilder: (context, index) {
-                    final booking = filteredBookings[index]; 
-                    final details = _doctorDetails[booking['doctor_id'].toString()];
-                    return _buildBookingCard(booking, details, translations)
-                        .animate()
-                        .fadeIn(delay: (index * 50).ms, duration: 400.ms)
-                        .slideX(begin: 0.1, end: 0);
-                  },
-                );
-              },
+          // --- FILTER TOGGLE ---
+          _buildFilterToggle(),
+          
+          Expanded(
+            child: TabBarView(
+              controller: _tabController,
+              children: [
+                _buildDoctorList(),
+                _buildLabList(), 
+                _buildShopOrderList(), 
+              ],
             ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildBookingCard(Map<String, dynamic> booking,
-      Map<String, dynamic>? details, AppLocalizations translations) {
-    
-    final String status = booking['status'] ?? 'Confirmed'; 
-    String doctorName = details?['doctor_name'] ?? 'Loading...';
-    String facilityName = details?['facility_name'] ?? '...';
-    
-    String formattedDate = '...';
-    try {
-      if (booking['appointment_date'] != null) {
-        final date = DateTime.parse(booking['appointment_date']);
-        formattedDate = DateFormat('EEE, MMM d, yyyy').format(date);
-      }
-    } catch (e) {
-      // ignore
-    }
-
-    Color statusColor;
-    if (status == 'Confirmed') statusColor = Colors.green;
-    else if (status == 'Cancelled') statusColor = Colors.red;
-    else statusColor = Colors.grey;
-
+  Widget _buildFilterToggle() {
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
+      margin: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 5)),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.grey.shade300),
+      ),
+      child: Row(
+        children: [
+          _buildToggleOption("Active", _currentFilter == 'Active'),
+          _buildToggleOption("History", _currentFilter == 'History'),
         ],
       ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () {
-           showDialog(
-            context: context, 
-            builder: (context) => BookingDetailsDialog(
-              booking: booking,
-              details: details,
-            )
-          );
-        },
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: Row(
-            children: [
-              // Left Color Strip indicating status
-              Container(
-                width: 6,
-                height: 100,
-                color: statusColor,
-              ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(doctorName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                              const SizedBox(height: 4),
-                              Text(facilityName, style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
-                            ],
-                          ),
-                          // Status Chip
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                            decoration: BoxDecoration(
-                              color: statusColor.withOpacity(0.1),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              status,
-                              style: TextStyle(
-                                color: statusColor,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 11
-                              ),
-                            ),
-                          )
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Icon(Icons.calendar_today_outlined, size: 14, color: Colors.grey.shade500),
-                          const SizedBox(width: 6),
-                          Text(formattedDate, style: TextStyle(fontWeight: FontWeight.w500, color: Colors.grey.shade800)),
-                          const Spacer(),
-                          Icon(Icons.arrow_forward_ios, size: 12, color: Colors.grey.shade300),
-                        ],
-                      )
-                    ],
-                  ),
-                ),
-              ),
-            ],
+    );
+  }
+
+  Widget _buildToggleOption(String text, bool isSelected) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => setState(() => _currentFilter = text),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            color: isSelected ? Theme.of(context).primaryColor : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            text,
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: isSelected ? Colors.white : Colors.grey.shade600,
+            ),
           ),
         ),
+      ),
+    );
+  }
+
+  // ==========================================
+  // TAB 1: DOCTOR LIST
+  // ==========================================
+  Widget _buildDoctorList() {
+    return StreamBuilder(
+      stream: _doctorBookingsStream,
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+        final allBookings = snapshot.data!;
+        
+        // Filter
+        final filtered = allBookings.where((b) {
+          final status = b['status'] ?? 'Confirmed';
+          if (_currentFilter == 'Active') {
+            return status == 'Confirmed';
+          } else {
+            return status == 'Completed' || status == 'Cancelled';
+          }
+        }).toList();
+
+        if (filtered.isEmpty) return _buildEmptyState(Icons.calendar_today, "No $_currentFilter Appointments");
+
+        return ListView.builder(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          itemCount: filtered.length,
+          itemBuilder: (context, index) {
+            final b = filtered[index];
+            final name = _doctorDetails[b['doctor_id'].toString()]?['doctor_name'] ?? 'Doctor';
+            final status = b['status'] ?? 'Confirmed';
+            final date = DateFormat('dd MMM yyyy • hh:mm a').format(DateTime.parse(b['appointment_date'] + ' ' + b['appointment_time']));
+
+            return Card(
+              elevation: 0,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Colors.grey.shade200)),
+              margin: const EdgeInsets.only(bottom: 12),
+              child: ListTile(
+                leading: CircleAvatar(backgroundColor: Colors.blue.shade50, child: const Icon(Icons.person, color: Colors.blue)),
+                title: Text("Dr. $name", style: const TextStyle(fontWeight: FontWeight.bold)),
+                subtitle: Text(date),
+                trailing: _buildStatusChip(status),
+                onTap: () => showDialog(context: context, builder: (ctx) => BookingDetailsDialog(booking: b, details: _doctorDetails[b['doctor_id'].toString()])),
+              ),
+            ).animate().fadeIn(delay: (index * 50).ms);
+          },
+        );
+      },
+    );
+  }
+
+  // ==========================================
+  // TAB 2: LAB TESTS
+  // ==========================================
+  Widget _buildLabList() {
+    // Filter
+    final filtered = _labOrders.where((b) {
+      final status = b['status'] ?? 'Pending';
+      final isHistory = status == 'Result Sent' || status == 'Completed' || status == 'Cancelled';
+      return _currentFilter == 'Active' ? !isHistory : isHistory;
+    }).toList();
+
+    if (filtered.isEmpty) return _buildEmptyState(Icons.science_outlined, "No $_currentFilter Lab Tests");
+
+    return ListView.builder(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      itemCount: filtered.length,
+      itemBuilder: (context, index) {
+        final order = filtered[index];
+        final status = order['status'] ?? 'Pending';
+        final labName = order['labs']?['name'] ?? 'Lab';
+        final items = order['lab_order_items'] as List? ?? [];
+        final title = items.map((i) => i['test_name']).join(", ");
+        
+        // Show simplified card for History, detailed for Active
+        if (_currentFilter == 'History') {
+          return Card(
+            elevation: 0,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Colors.grey.shade200)),
+            child: ListTile(
+              leading: CircleAvatar(backgroundColor: Colors.teal.shade50, child: const Icon(Icons.science, color: Colors.teal)),
+              title: Text(title.isEmpty ? "Lab Test" : title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: Text("$labName • ₹${order['total_amount']}"),
+              trailing: _buildStatusChip(status),
+            ),
+          );
+        }
+
+        // Active Tracker View
+        int currentStep = 0;
+        if (status == 'Sample Collected') currentStep = 1;
+        if (status == 'In Testing') currentStep = 2;
+        
+        return _buildTrackingCard(
+          title: title.isEmpty ? "Lab Test" : title,
+          subtitle: labName,
+          status: status,
+          currentStep: currentStep,
+          steps: [
+            {'icon': Icons.calendar_today, 'label': 'Booked'},
+            {'icon': Icons.bloodtype, 'label': 'Sample'},
+            {'icon': Icons.biotech, 'label': 'Testing'},
+            {'icon': Icons.check_circle, 'label': 'Report'},
+          ]
+        );
+      },
+    );
+  }
+
+  // ==========================================
+  // TAB 3: MEDICINE ORDERS
+  // ==========================================
+  Widget _buildShopOrderList() {
+    // Filter
+    final filtered = _shopOrders.where((o) {
+      final status = o['status'] ?? 'Pending';
+      final isHistory = status == 'Delivered' || status == 'Cancelled';
+      return _currentFilter == 'Active' ? !isHistory : isHistory;
+    }).toList();
+
+    if (filtered.isEmpty) return _buildEmptyState(Icons.shopping_bag_outlined, "No $_currentFilter Orders");
+
+    return ListView.builder(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      itemCount: filtered.length,
+      itemBuilder: (context, index) {
+        final order = filtered[index];
+        final status = order['status'] ?? 'Pending';
+        final shopName = order['shops']?['name'] ?? 'Pharmacy';
+        final items = order['order_items'] as List? ?? [];
+        final title = items.isNotEmpty ? "${items[0]['product_name']} ${items.length > 1 ? '+${items.length - 1} more' : ''}" : "Medicines";
+
+        if (_currentFilter == 'History') {
+          return Card(
+            elevation: 0,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Colors.grey.shade200)),
+            child: ListTile(
+              leading: CircleAvatar(backgroundColor: Colors.orange.shade50, child: const Icon(Icons.shopping_bag, color: Colors.orange)),
+              title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: Text("$shopName • ₹${order['total_amount']}"),
+              trailing: _buildStatusChip(status),
+            ),
+          );
+        }
+
+        // Active Tracker
+        int currentStep = 0;
+        if (status == 'Confirmed') currentStep = 1;
+        if (status == 'Shipped') currentStep = 2;
+
+        return _buildTrackingCard(
+          title: title,
+          subtitle: shopName,
+          status: status,
+          currentStep: currentStep,
+          steps: [
+            {'icon': Icons.shopping_cart, 'label': 'Placed'},
+            {'icon': Icons.thumb_up, 'label': 'Confirmed'},
+            {'icon': Icons.local_shipping, 'label': 'Shipped'},
+            {'icon': Icons.home, 'label': 'Delivered'},
+          ]
+        );
+      },
+    );
+  }
+
+  // --- HELPERS ---
+
+  Widget _buildStatusChip(String status) {
+    Color color = Colors.blue;
+    if (status == 'Cancelled') color = Colors.red;
+    if (status == 'Completed' || status == 'Delivered' || status == 'Result Sent') color = Colors.green;
+    
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
+      child: Text(status, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.bold)),
+    );
+  }
+
+  Widget _buildTrackingCard({required String title, required String subtitle, required String status, required int currentStep, required List<Map<String, dynamic>> steps}) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 16),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      elevation: 3,
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            Text(subtitle, style: TextStyle(color: Colors.grey[600], fontSize: 13)),
+            const Divider(height: 24),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                for (int i = 0; i < steps.length; i++) ...[
+                  _buildTrackerStep(steps[i]['icon'], steps[i]['label'], i, currentStep),
+                  if (i < steps.length - 1) _buildTrackerLine(i, currentStep),
+                ]
+              ],
+            ),
+            const SizedBox(height: 12),
+            Center(child: Text("Status: $status", style: TextStyle(color: Theme.of(context).primaryColor, fontWeight: FontWeight.bold))),
+          ],
+        ),
+      ),
+    ).animate().fadeIn().slideY(begin: 0.1, end: 0);
+  }
+
+  Widget _buildTrackerStep(IconData icon, String label, int index, int currentStep) {
+    final bool isActive = index <= currentStep;
+    return Column(
+      children: [
+        CircleAvatar(radius: 12, backgroundColor: isActive ? Colors.green : Colors.grey[300], child: Icon(icon, size: 12, color: Colors.white)),
+        const SizedBox(height: 4),
+        Text(label, style: TextStyle(fontSize: 10, color: isActive ? Colors.black : Colors.grey)),
+      ],
+    );
+  }
+
+  Widget _buildTrackerLine(int index, int currentStep) {
+    return Expanded(child: Container(height: 2, color: index < currentStep ? Colors.green : Colors.grey[300]));
+  }
+
+  Widget _buildEmptyState(IconData icon, String message) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 50, color: Colors.grey.shade300),
+          const SizedBox(height: 12),
+          Text(message, style: TextStyle(color: Colors.grey.shade600)),
+        ],
       ),
     );
   }

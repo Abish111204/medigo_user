@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import 'locale_provider.dart';
 import 'theme_provider.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:medigo/pages/forgot_password_page.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -430,13 +431,23 @@ class _LoginPageState extends State<LoginPage> {
                               const SizedBox(height: 12),
 
                               if (_isLogin)
-                                Align(
-                                  alignment: Alignment.centerRight,
-                                  child: TextButton(
-                                    onPressed: _forgotPassword,
-                                    child: Text(translations.forgotPassword),
-                                  ),
-                                ),
+                                // Inside your build() method...
+Align(
+  alignment: Alignment.centerRight,
+  child: TextButton(
+    onPressed: () {
+      // Navigate to the NEW OTP Page
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (context) => const ForgotPasswordPage()),
+      );
+    },
+    child: const Text(
+      "Forgot Password?", // Uses your localization string if available
+      style: TextStyle(fontWeight: FontWeight.bold),
+    ),
+  ),
+),
                               
                               const SizedBox(height: 24),
 

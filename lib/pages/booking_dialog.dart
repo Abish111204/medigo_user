@@ -26,29 +26,58 @@ class _BookingDialogState extends State<BookingDialog> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _ageController = TextEditingController();
+  final _symptomsController = TextEditingController();
+  
   String _selectedGender = 'Male';
   DateTime? _selectedDate;
   TimeOfDay? _selectedTime;
+  
+  // Record Sharing
+  List<String> _patientFolders = [];
+  String? _selectedShareFolder;
+  
   bool _isLoading = false;
-
   bool _isLoadingLeaveDates = true;
   final List<DateTime> _leaveDates = [];
-
-  // --- NEW: Time Slots Variable ---
-  List<TimeOfDay> _availableTimeSlots = [];
 
   @override
   void initState() {
     super.initState();
     _fetchDoctorLeaveDates();
-    _generateTimeSlots();
+    _fetchPatientFolders();
   }
 
   @override
   void dispose() {
     _nameController.dispose();
     _ageController.dispose();
+    _symptomsController.dispose();
     super.dispose();
+  }
+
+  Future<void> _fetchPatientFolders() async {
+    try {
+      final userId = supabase.auth.currentUser!.id;
+      final data = await supabase
+          .from('medical_records')
+          .select('patient_name')
+          .eq('user_id', userId);
+      
+      final Set<String> names = {};
+      for (var item in (data as List)) {
+        if (item['patient_name'] != null) {
+          names.add(item['patient_name']);
+        }
+      }
+      
+      if (mounted) {
+        setState(() {
+          _patientFolders = names.toList()..sort();
+        });
+      }
+    } catch (e) {
+      // ignore
+    }
   }
 
   Future<void> _fetchDoctorLeaveDates() async {
@@ -64,60 +93,73 @@ class _BookingDialogState extends State<BookingDialog> {
     } catch (e) {
       print('Error fetching leave dates: $e');
     } finally {
-      if (mounted) {
-        setState(() {
-          _isLoadingLeaveDates = false;
-        });
-      }
+      if (mounted) setState(() => _isLoadingLeaveDates = false);
     }
   }
 
-  // --- NEW: Generate Time Slots Logic ---
-  void _generateTimeSlots() {
-    if (widget.consultStartTime == null || widget.consultEndTime == null) {
-      return;
-    }
-
+  Future<bool> _checkTimeAvailability(DateTime date, TimeOfDay time) async {
     try {
-      final startParts = widget.consultStartTime!.split(':');
-      final endParts = widget.consultEndTime!.split(':');
+      // 1. Get existing bookings
+      final response = await supabase
+          .from('appointments')
+          .select('appointment_time')
+          .eq('doctor_id', widget.doctorId)
+          .eq('appointment_date', date.toIso8601String())
+          .neq('status', 'Cancelled');
 
-      final startHour = int.parse(startParts[0]);
-      final startMinute = int.parse(startParts[1]);
-      
-      final endHour = int.parse(endParts[0]);
-      final endMinute = int.parse(endParts[1]);
+      final existingTimes = (response as List).map((e) {
+        final parts = e['appointment_time'].toString().split(':');
+        return TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1]));
+      }).toList();
 
-      final slots = <TimeOfDay>[];
-      
-      // Create simple minute-based loop
-      int currentMinutes = startHour * 60 + startMinute;
-      int endMinutes = endHour * 60 + endMinute;
+      final int newTimeMinutes = time.hour * 60 + time.minute;
 
-      // Interval in minutes (e.g., 30 mins per slot)
-      const interval = 30; 
-
-      while (currentMinutes < endMinutes) {
-        final hour = currentMinutes ~/ 60;
-        final minute = currentMinutes % 60;
-        slots.add(TimeOfDay(hour: hour, minute: minute));
-        currentMinutes += interval;
+      // 2. Check for overlap (4 minute buffer)
+      for (var existing in existingTimes) {
+        final int existingMinutes = existing.hour * 60 + existing.minute;
+        final int diff = (newTimeMinutes - existingMinutes).abs();
+        
+        if (diff < 4) { // Less than 4 minutes difference
+          return false; // Conflict found
+        }
       }
-
-      setState(() {
-        _availableTimeSlots = slots;
-      });
+      return true; // No conflict
     } catch (e) {
-      print("Error parsing time slots: $e");
+      print("Error checking availability: $e");
+      return true;
     }
+  }
+
+  void _showUnavailableDialog() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(
+          children: [
+            Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 28),
+            SizedBox(width: 10),
+            Text("Slot Unavailable"),
+          ],
+        ),
+        content: const Text(
+          "This time slot is already booked or too close to another appointment.\n\nPlease choose a time at least 4 minutes apart.",
+          style: TextStyle(fontSize: 16),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text("OK", style: TextStyle(fontWeight: FontWeight.bold)),
+          )
+        ],
+      ),
+    );
   }
 
   Future<void> _confirmBooking() async {
     final translations = AppLocalizations.of(context)!;
     
-    if (!(_formKey.currentState?.validate() ?? false)) {
-      return;
-    }
+    if (!(_formKey.currentState?.validate() ?? false)) return;
 
     if (_selectedDate == null || _selectedTime == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -126,7 +168,7 @@ class _BookingDialogState extends State<BookingDialog> {
       return;
     }
 
-    // Leave Date Check
+    // Leave Check
     final isLeaveDate = _leaveDates.any((leaveDate) =>
         _selectedDate!.year == leaveDate.year &&
         _selectedDate!.month == leaveDate.month &&
@@ -134,15 +176,22 @@ class _BookingDialogState extends State<BookingDialog> {
         
     if (isLeaveDate) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(translations.doctorOnLeave),
-          backgroundColor: Colors.red,
-        ),
+        SnackBar(content: Text(translations.doctorOnLeave), backgroundColor: Colors.red),
       );
       return;
     }
 
     setState(() => _isLoading = true);
+
+    // Conflict Check
+    final isAvailable = await _checkTimeAvailability(_selectedDate!, _selectedTime!);
+    if (!isAvailable) {
+      setState(() => _isLoading = false);
+      if (mounted) {
+        _showUnavailableDialog(); 
+      }
+      return;
+    }
 
     try {
       final String timeString =
@@ -156,7 +205,10 @@ class _BookingDialogState extends State<BookingDialog> {
         'patient_gender': _selectedGender,
         'appointment_date': _selectedDate!.toIso8601String(),
         'appointment_time': timeString,
-        'status': 'Confirmed', 
+        'status': 'Confirmed',
+        'medical_notes': _symptomsController.text.trim(),
+        'share_records': _selectedShareFolder != null,
+        'shared_patient_folder': _selectedShareFolder,
       };
 
       final response = await supabase.from('appointments').insert(data).select('token_number');
@@ -165,76 +217,80 @@ class _BookingDialogState extends State<BookingDialog> {
       if (mounted) {
         Navigator.of(context).pop(); 
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('${translations.bookingSuccessful} ${translations.yourTokenIs} $token'),
-            backgroundColor: Colors.green,
-          ),
+          SnackBar(content: Text('${translations.bookingSuccessful} ${translations.yourTokenIs} $token'), backgroundColor: Colors.green),
         );
-      }
-    } on PostgrestException catch (e) {
-      if (mounted) {
-        Navigator.of(context).pop();
-        if (e.code == '23505') {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(translations.validation_slotUnavailable),
-              backgroundColor: Colors.red,
-            ),
-          );
-        } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('${translations.bookingFailed}: ${e.message}'),
-              backgroundColor: Colors.red,
-            ),
-          );
-        }
       }
     } catch (e) {
       if (mounted) {
-        Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('${translations.bookingFailed}: ${e.toString()}'),
-            backgroundColor: Colors.red,
-          ),
+          SnackBar(content: Text('${translations.bookingFailed}: $e'), backgroundColor: Colors.red),
         );
       }
     } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
+  // --- FIXED DATE SELECTION ---
   Future<void> _selectDate(BuildContext context) async {
-    if (_isLoadingLeaveDates) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Loading doctor schedule...')),
-      );
-      return;
-    }
-
+    final now = DateTime.now();
+    // Normalize to just the date (remove time) to prevent 'initialDate must be on or after firstDate' error
+    final today = DateTime(now.year, now.month, now.day);
+    
     final DateTime? picked = await showDatePicker(
       context: context,
-      initialDate: _selectedDate ?? DateTime.now(),
-      firstDate: DateTime.now(),
-      lastDate: DateTime.now().add(const Duration(days: 90)),
+      initialDate: _selectedDate ?? today,
+      firstDate: today,
+      lastDate: today.add(const Duration(days: 90)),
       selectableDayPredicate: (DateTime day) {
+        // Check if day is a leave date
         for (final leaveDate in _leaveDates) {
           if (day.year == leaveDate.year &&
               day.month == leaveDate.month &&
-              day.day == leaveDate.day) {
-            return false;
-          }
+              day.day == leaveDate.day) return false;
         }
         return true;
       },
     );
-    if (picked != null && picked != _selectedDate) {
-      setState(() {
-        _selectedDate = picked;
-      });
+    if (picked != null) setState(() => _selectedDate = picked);
+  }
+
+  Future<void> _selectTime(BuildContext context) async {
+    final TimeOfDay? picked = await showTimePicker(
+      context: context,
+      initialTime: _selectedTime ?? const TimeOfDay(hour: 9, minute: 0),
+      builder: (context, child) {
+        return MediaQuery(
+          data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: false),
+          child: child!,
+        );
+      },
+    );
+
+    if (picked != null) {
+      if (widget.consultStartTime != null && widget.consultEndTime != null) {
+        try {
+          final startParts = widget.consultStartTime!.split(':');
+          final endParts = widget.consultEndTime!.split(':');
+          
+          final startMinutes = int.parse(startParts[0]) * 60 + int.parse(startParts[1]);
+          final endMinutes = int.parse(endParts[0]) * 60 + int.parse(endParts[1]);
+          final pickedMinutes = picked.hour * 60 + picked.minute;
+
+          if (pickedMinutes < startMinutes || pickedMinutes > endMinutes) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text("Please select a time within consulting hours."), backgroundColor: Colors.orange),
+              );
+            }
+            return;
+          }
+        } catch (e) {
+          print("Error validating time: $e");
+        }
+      }
+      
+      setState(() => _selectedTime = picked);
     }
   }
 
@@ -253,177 +309,114 @@ class _BookingDialogState extends State<BookingDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // --- PATIENT DETAILS SECTION ---
-              Text(
-                translations.patientDetails.toUpperCase(),
-                style: TextStyle(
-                  fontWeight: FontWeight.bold, 
-                  fontSize: 12, 
-                  color: Colors.grey.shade600,
-                  letterSpacing: 1.0
-                ),
-              ),
+              Text(translations.patientDetails.toUpperCase(), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.grey.shade600)),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _nameController,
-                decoration: InputDecoration(
-                  labelText: translations.patientName,
-                  prefixIcon: const Icon(Icons.person_outline),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                  isDense: true,
-                ),
-                validator: (value) {
-                  if (value == null || value.isEmpty) return translations.patientName;
-                  if (value.length < 3) return translations.validation_nameMinLength;
-                  return null;
-                },
+                decoration: InputDecoration(labelText: translations.patientName, prefixIcon: const Icon(Icons.person_outline), isDense: true),
+                validator: (v) => (v == null || v.length < 3) ? translations.validation_nameMinLength : null,
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _ageController,
-                decoration: InputDecoration(
-                  labelText: translations.patientAge,
-                  prefixIcon: const Icon(Icons.cake_outlined),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                  isDense: true,
-                ),
+                decoration: InputDecoration(labelText: translations.patientAge, prefixIcon: const Icon(Icons.cake_outlined), isDense: true),
                 keyboardType: TextInputType.number,
-                validator: (value) {
-                  if (value == null || value.isEmpty) return translations.patientAge;
-                  final age = int.tryParse(value);
-                  if (age == null || age < 0 || age > 120) return translations.validation_ageInvalid;
-                  return null;
-                },
+                validator: (v) => (v == null || int.tryParse(v) == null) ? translations.validation_ageInvalid : null,
               ),
               const SizedBox(height: 16),
-              Text(
-                translations.gender,
-                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-              ),
               Row(
-                children: [
-                  Radio<String>(
-                    value: 'Male',
-                    groupValue: _selectedGender,
-                    activeColor: theme.primaryColor,
-                    onChanged: (v) => setState(() => _selectedGender = v!),
-                  ),
-                  Text(translations.male, style: const TextStyle(fontSize: 13)),
-                  Radio<String>(
-                    value: 'Female',
-                    groupValue: _selectedGender,
-                    activeColor: theme.primaryColor,
-                    onChanged: (v) => setState(() => _selectedGender = v!),
-                  ),
-                  Text(translations.female, style: const TextStyle(fontSize: 13)),
-                  Radio<String>(
-                    value: 'Other',
-                    groupValue: _selectedGender,
-                    activeColor: theme.primaryColor,
-                    onChanged: (v) => setState(() => _selectedGender = v!),
-                  ),
-                  Text(translations.other, style: const TextStyle(fontSize: 13)),
-                ],
+                children: ['Male', 'Female', 'Other'].map((gender) => Row(
+                  children: [
+                    Radio<String>(
+                      value: gender,
+                      groupValue: _selectedGender,
+                      onChanged: (v) => setState(() => _selectedGender = v!),
+                    ),
+                    Text(gender, style: const TextStyle(fontSize: 13)),
+                  ],
+                )).toList(),
               ),
-              
-              const Divider(height: 30),
+              const Divider(height: 24),
 
-              // --- APPOINTMENT DATE ---
-              Text(
-                translations.appointmentDate.toUpperCase(),
-                style: TextStyle(
-                  fontWeight: FontWeight.bold, 
-                  fontSize: 12, 
-                  color: Colors.grey.shade600,
-                  letterSpacing: 1.0
-                ),
-              ),
-              const SizedBox(height: 10),
-              GestureDetector(
-                onTap: () => _selectDate(context),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Colors.grey.shade300),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.calendar_month_rounded, color: theme.primaryColor),
-                      const SizedBox(width: 10),
-                      Text(
-                        _selectedDate == null
-                            ? translations.selectDate
-                            : DateFormat('EEEE, d MMMM yyyy').format(_selectedDate!),
-                        style: const TextStyle(fontWeight: FontWeight.w500),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 24),
-
-              // --- NEW TIME SLOTS UI ---
-              Text(
-                translations.selectTime.toUpperCase(),
-                style: TextStyle(
-                  fontWeight: FontWeight.bold, 
-                  fontSize: 12, 
-                  color: Colors.grey.shade600,
-                  letterSpacing: 1.0
+              Text("MEDICAL DETAILS", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.grey.shade600)),
+              const SizedBox(height: 8),
+              TextFormField(
+                controller: _symptomsController,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: "Reason / Symptoms",
+                  prefixIcon: Icon(Icons.healing_outlined),
+                  isDense: true,
+                  border: OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 12),
               
-              if (_availableTimeSlots.isEmpty)
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade100,
-                    borderRadius: BorderRadius.circular(12)
+              if (_patientFolders.isNotEmpty)
+                DropdownButtonFormField<String>(
+                  value: _selectedShareFolder,
+                  decoration: const InputDecoration(
+                    labelText: "Share Medical Records?",
+                    prefixIcon: Icon(Icons.folder_shared_outlined),
+                    border: OutlineInputBorder(),
+                    isDense: true,
                   ),
-                  child: const Text(
-                    "No specific time slots available.\nPlease contact the clinic directly.",
-                    style: TextStyle(color: Colors.grey, fontSize: 12),
-                    textAlign: TextAlign.center,
-                  ),
+                  items: [
+                    const DropdownMenuItem(value: null, child: Text("Don't Share Records")),
+                    ..._patientFolders.map((folder) => DropdownMenuItem(value: folder, child: Text("Share '$folder' Folder"))),
+                  ],
+                  onChanged: (val) => setState(() => _selectedShareFolder = val),
                 )
               else
-                SizedBox(
-                  height: 180, // Limited height for scrolling if many slots
-                  child: SingleChildScrollView(
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: _availableTimeSlots.map((time) {
-                        final isSelected = _selectedTime == time;
-                        return ChoiceChip(
-                          label: Text(
-                            time.format(context),
-                            style: TextStyle(
-                              color: isSelected ? Colors.white : Colors.black87,
-                              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                            ),
-                          ),
-                          selected: isSelected,
-                          selectedColor: theme.primaryColor,
-                          backgroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                            side: BorderSide(
-                              color: isSelected ? theme.primaryColor : Colors.grey.shade300,
-                            ),
-                          ),
-                          onSelected: (selected) {
-                            setState(() {
-                              _selectedTime = selected ? time : null;
-                            });
-                          },
-                        );
-                      }).toList(),
+                const Text("No medical records uploaded to share.", style: TextStyle(color: Colors.grey, fontSize: 12, fontStyle: FontStyle.italic)),
+
+              const Divider(height: 24),
+
+              // --- DATE & TIME SELECTION ---
+              Row(
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => _selectDate(context),
+                      child: InputDecorator(
+                        decoration: InputDecoration(
+                          labelText: translations.selectDate,
+                          prefixIcon: const Icon(Icons.calendar_today),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        child: Text(
+                          _selectedDate == null ? 'Select' : DateFormat('dd/MM/yyyy').format(_selectedDate!),
+                          style: TextStyle(fontWeight: _selectedDate != null ? FontWeight.bold : FontWeight.normal),
+                        ),
+                      ),
                     ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => _selectTime(context),
+                      child: InputDecorator(
+                        decoration: InputDecoration(
+                          labelText: translations.selectTime,
+                          prefixIcon: const Icon(Icons.access_time),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        child: Text(
+                          _selectedTime == null ? 'Select' : _selectedTime!.format(context),
+                          style: TextStyle(fontWeight: _selectedTime != null ? FontWeight.bold : FontWeight.normal),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              if (widget.consultStartTime != null && widget.consultEndTime != null)
+                Padding(
+                  padding: const EdgeInsets.only(left: 4.0),
+                  child: Text(
+                    "Doctor Available: ${widget.consultStartTime} - ${widget.consultEndTime}",
+                    style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
                   ),
                 ),
             ],
@@ -431,22 +424,11 @@ class _BookingDialogState extends State<BookingDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(translations.cancel),
-        ),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(translations.cancel)),
         ElevatedButton(
           onPressed: _isLoading ? null : _confirmBooking,
-          style: ElevatedButton.styleFrom(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-          ),
-          child: _isLoading
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-              : Text(translations.confirmBooking),
+          style: ElevatedButton.styleFrom(backgroundColor: theme.primaryColor, foregroundColor: Colors.white),
+          child: _isLoading ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) : Text(translations.confirmBooking),
         ),
       ],
     );

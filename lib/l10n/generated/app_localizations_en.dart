@@ -209,7 +209,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aboutMediGoContent =>
-      'MediGo is a platform to connect patients with doctors and medical facilities seamlessly. Find care, book appointments, and manage your health.';
+      'MediGo is a platform to connect patients with doctors and medical facilities seamlessly. Find care, book appointments, and manage your health.If you want to connect with us use this email:abishraghav7@gmail.com';
 
   @override
   String get logout => 'Logout';

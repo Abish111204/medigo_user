@@ -499,7 +499,7 @@ abstract class AppLocalizations {
   /// No description provided for @aboutMediGoContent.
   ///
   /// In en, this message translates to:
-  /// **'MediGo is a platform to connect patients with doctors and medical facilities seamlessly. Find care, book appointments, and manage your health.'**
+  /// **'MediGo is a platform to connect patients with doctors and medical facilities seamlessly. Find care, book appointments, and manage your health.If you want to connect with us use this email:abishraghav7@gmail.com'**
   String get aboutMediGoContent;
 
   /// No description provided for @logout.

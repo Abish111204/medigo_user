@@ -12,6 +12,7 @@ import 'edit_profile_page.dart';
 import 'language_page.dart';
 import 'medical_records_page.dart'; 
 import 'about_page.dart'; 
+import 'report_issue_page.dart'; // Ensure this is imported
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -35,14 +36,12 @@ class _SettingsPageState extends State<SettingsPage> {
     if (userId == null) return null;
 
     try {
-      // --- MODIFIED ---
       final data = await supabase
           .from('profiles')
           .select(
               'first_name, last_name, phone_number, dob, notifications_enabled, language, theme')
           .eq('id', userId)
           .maybeSingle();
-      // --- END MODIFIED ---
 
       if (data != null) {
         if (mounted) {
@@ -177,7 +176,6 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
-
   @override
   Widget build(BuildContext context) {
     final translations = AppLocalizations.of(context)!;
@@ -187,8 +185,18 @@ class _SettingsPageState extends State<SettingsPage> {
     
     final String currentLanguageName = _getCurrentLanguageName(localeProvider, translations);
 
-
     return Scaffold(
+      // --- ADDED: AppBar with Back Arrow ---
+      appBar: AppBar(
+        title: Text(translations.settings),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Navigator.pop(context),
+        ),
+        elevation: 0,
+      ),
+      // ------------------------------------
+      
       body: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
         children: [
@@ -266,6 +274,18 @@ class _SettingsPageState extends State<SettingsPage> {
                     );
                   },
                 ),
+                // Report Issue Button
+                ListTile(
+                  leading: const Icon(Icons.report_problem_outlined, color: Colors.orange),
+                  title: const Text("Report Issue"),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (context) => const ReportIssuePage()),
+                    );
+                  },
+                ),
+                
                 ListTile(
                   leading: Icon(Icons.delete_forever_outlined, color: Colors.red[700]),
                   title: Text(
@@ -336,15 +356,13 @@ class _SettingsPageState extends State<SettingsPage> {
                   return const Center(child: CircularProgressIndicator(color: Colors.white));
                 }
                 
-                final profile = snapshot.data ?? {}; // Use empty map as fallback
+                final profile = snapshot.data ?? {}; 
                 
-                // --- MODIFIED ---
                 final firstName = profile['first_name'] ?? '';
                 final lastName = profile['last_name'] ?? '';
                 final combinedFullName = (firstName.isEmpty && lastName.isEmpty)
                     ? translations.noNameSet
                     : '$firstName $lastName'.trim();
-                // --- END MODIFIED ---
 
                 final dob = profile['dob'] != null
                     ? DateFormat('yyyy-MM-dd')
@@ -361,9 +379,7 @@ class _SettingsPageState extends State<SettingsPage> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                // --- MODIFIED ---
                                 combinedFullName,
-                                // --- END MODIFIED ---
                                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                                   color: Colors.white,
                                   fontWeight: FontWeight.bold
@@ -384,14 +400,12 @@ class _SettingsPageState extends State<SettingsPage> {
                           icon: const Icon(Icons.edit_outlined, color: Colors.white),
                           onPressed: () async {
                             if (mounted) {
-                              // Pass the profile map, even if it's empty
                               await Navigator.of(context).push(
                                 MaterialPageRoute(
                                   builder: (context) =>
                                       EditProfilePage(profile: profile),
                                 ),
                               );
-                              // Refresh profile data after edit
                               setState(() {
                                 _profileFuture = _fetchProfile();
                               });
